@@ -1,16 +1,12 @@
 [package]
 name = "justrite"
-version = "0.3.0"
-default-run = "justrite"
+version = "0.4.0"
 edition = "2024"
-description = "Desktop and self-hosted PDF toolbox and whiteboard workspace"
+description = "Native desktop whiteboard, PDF editor and PowerPoint presenter"
 
 [dependencies]
 anyhow = "1"
-axum = { optional = true, version = "0.8", features = ["multipart", "ws"] }
-tokio = { optional = true, version = "1", features = ["full"] }
-tower-http = { optional = true, version = "0.6", features = ["fs", "set-header", "trace"] }
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive","rc"] }
 serde_json = "1"
 tempfile = "3"
 uuid = { version = "1", features = ["v4", "serde"] }
@@ -18,39 +14,32 @@ lopdf = {version = "0.38", default-features = false}
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "tiff"] }
 zip = { version = "4", default-features = false, features = ["deflate"] }
 wait-timeout = "0.2"
-futures-util = { version = "0.3", optional = true }
 similar = "2.7"
 openssl = "0.10"
 
-eframe = { version = "0.32.3", optional = true, default-features = false, features = ["glow","x11","default_fonts"] }
-egui = {version="0.32.3",features=["serde"],optional=true}
-egui-phosphor = {version = "0.10", optional = true}
-rfd = {version = "0.15.4", optional = true}
-resvg = {version = "0.45.1", optional = true}
-roxmltree = {version = "0.20", optional = true}
-base64 = {version = "0.22", optional = true}
+eframe = { version = "0.32.3", default-features = false, features = ["glow","x11","default_fonts"] }
+egui = {version="0.32.3",features=["serde"]}
+egui-phosphor = {version = "0.10"}
+rfd = {version = "0.15.4"}
+resvg = {version = "0.45.1"}
+roxmltree = {version = "0.20"}
+base64 = {version = "0.22"}
+
+ureq = {version = "3.6", default-features=false,features=["rustls"]}
+rustls-native-certs = "0.8"
+semver = "1"
 
 [profile.dev]
 debug = 0
-
-[[bin]]
-name = "justrite"
-path = "src/main.rs"
-required-features = ["server"]
-
-[[bin]]
-name = "justrite-desktop"
-path = "src/desktop.rs"
-required-features = ["desktop"]
-
-[features]
-default = ["server"]
-server = ["dep:axum", "dep:tokio", "dep:tower-http", "dep:futures-util"]
-desktop = ["dep:eframe","dep:egui","dep:egui-phosphor","dep:rfd","dep:resvg","dep:roxmltree","dep:base64","dep:embed-resource"]
 
 [target.'cfg(windows)'.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }
 url = "2"
 
 [build-dependencies]
-embed-resource = { version = "3", optional = true }
+embed-resource = "3"
+
+[workspace]
+members = ["desktop/package"]
+default-members = ["."]
+resolver = "3"

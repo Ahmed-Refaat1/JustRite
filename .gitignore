@@ -1,12 +1,5 @@
 target/
-node_modules/
-dist/
 .justrite/
 *.log
-test-results/
 .env
 .bin/
-web/public/fonts/
-web/public/standard_fonts/
-web/public/cmaps/
-web/public/wasm/

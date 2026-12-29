@@ -153,7 +153,7 @@ pub fn preview(path: &Path, r: &Renderer) -> Result<egui::ColorImage> {
         return board_preview(items, r);
     }
     let size = *data.sizes.get(page).context("Missing page size")?;
-    let cached = path.with_file_name(format!("render-{page}.png"));
+    let cached = path.with_file_name(data.preview_name(page));
     let mut image = image::open(cached)?.thumbnail(560, 320).into_rgba8();
     let svg = drawing::svg(
         items,

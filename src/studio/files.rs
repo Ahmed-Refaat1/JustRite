@@ -1,3 +1,4 @@
+use super::content::{self, Changes, Edits, Run};
 use super::{
     drawing::{self, INK, Item, Renderer},
     slides::Deck,
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{Cursor, Read, Write},
+    io::{BufReader, BufWriter, Cursor, Read, Write},
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
@@ -25,6 +26,10 @@ pub struct Project {
     pub page: usize,
     #[serde(default)]
     pub comments: Vec<String>,
+    #[serde(default)]
+    pub order: Vec<usize>,
+    #[serde(default)]
+    pub edits: Edits,
 }
 pub struct File {
     pub project: Project,
@@ -138,7 +143,7 @@ pub fn import_scene(v: &Value) -> Result<Vec<Item>> {
             let mut png = Cursor::new(vec![]);
             image::load_from_memory(&STANDARD.decode(data)?)?
                 .write_to(&mut png, image::ImageFormat::Png)?;
-            i.image = STANDARD.encode(png.into_inner())
+            i.image = STANDARD.encode(png.into_inner()).into()
         }
         out.push(i)
     }
@@ -159,6 +164,8 @@ impl File {
                 pages: vec![if demo { drawing::sample() } else { vec![] }],
                 sizes: vec![[1100., 700.]],
                 comments: vec![],
+                order: vec![],
+                edits: Edits::new(),
             },
             dir: root.join(Uuid::new_v4().to_string()),
             deck: None,
@@ -176,7 +183,10 @@ impl File {
             meta.is_file() && meta.len() <= 256 * 1024 * 1024,
             "Choose a file up to 256 MB"
         );
-        let bytes = fs::read(path)?;
+        let mut signature = [0; 2];
+        let archive = kind == "justrite"
+            && fs::File::open(path)?.read_exact(&mut signature).is_ok()
+            && signature == *b"PK";
         file.project.title = path
             .file_stem()
             .unwrap_or_default()
@@ -187,32 +197,13 @@ impl File {
             "pdf" | "pptx" => {
                 file.project.kind = kind.clone();
                 let sizes = if kind == "pdf" {
-                    let doc = pdf::load(path)?;
-                    let mut sizes = vec![];
-                    for (_, id) in doc.get_pages() {
-                        let [x, y, x2, y2] = pdf::bounds(&doc, id)?;
-                        let (mut w, mut h) = (x2 - x, y2 - y);
-                        if pdf::inherit(&doc, id, b"Rotate")
-                            .and_then(|v| v.as_i64().ok())
-                            .unwrap_or(0)
-                            .rem_euclid(180)
-                            == 90
-                        {
-                            std::mem::swap(&mut w, &mut h)
-                        }
-                        let scale = 1440. / w.max(h);
-                        sizes.push([w * scale, h * scale]);
-                    }
-                    sizes
+                    pdf_sizes(path)?
                 } else {
-                    let deck = Deck::open(bytes.clone())?;
-                    let sizes = vec![deck.size(); deck.slides.len()];
-                    file.deck = Some(deck);
-                    sizes
+                    let deck = Deck::open(path)?;
+                    vec![deck.size(); deck.slides.len()]
                 };
                 file.project.pages = vec![vec![]; sizes.len()];
                 file.project.sizes = sizes;
-                original = Some(bytes);
             }
             "json"
                 if path.file_name().is_some_and(|s| s == "project.json")
@@ -220,29 +211,24 @@ impl File {
             {
                 file.dir = path.parent().unwrap().to_path_buf();
                 file.persisted = true;
-                file.project = serde_json::from_slice(&bytes)?;
+                file.project = serde_json::from_reader(BufReader::new(fs::File::open(path)?))?;
             }
-            "justrite" if bytes.starts_with(b"PK") => {
-                let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
-                let mut data = vec![];
-                zip.by_name("project.json")?
-                    .take(256 * 1024 * 1024 + 1)
-                    .read_to_end(&mut data)?;
-                file.project = serde_json::from_slice(&data)?;
+            "justrite" if archive => {
+                const LIMIT: u64 = 256 * 1024 * 1024;
+                let mut zip = zip::ZipArchive::new(BufReader::new(fs::File::open(path)?))?;
+                let metadata = zip.by_name("project.json")?;
+                ensure!(metadata.size() <= LIMIT, "Project exceeds 256 MB");
+                file.project = serde_json::from_reader(BufReader::new(metadata.take(LIMIT)))?;
                 if file.project.kind != "board" {
-                    let mut data = vec![];
-                    zip.by_name("original")?
-                        .take(256 * 1024 * 1024 + 1)
-                        .read_to_end(&mut data)?;
-                    ensure!(
-                        data.len() <= 256 * 1024 * 1024,
-                        "The embedded document exceeds 256 MB"
-                    );
-                    original = Some(data);
+                    let mut temp = tempfile::NamedTempFile::new_in(root)?;
+                    let mut src = zip.by_name("original")?.take(LIMIT + 1);
+                    let count = std::io::copy(&mut src, &mut temp)?;
+                    ensure!(count <= LIMIT, "The embedded document exceeds 256 MB");
+                    original = Some(temp);
                 }
             }
             "justrite" | "excalidraw" | "board" => {
-                let value: Value = serde_json::from_slice(&bytes)?;
+                let value: Value = serde_json::from_reader(BufReader::new(fs::File::open(path)?))?;
                 if value["pages"].is_array() {
                     file.project = serde_json::from_value(value)?;
                     ensure!(file.board(), "Missing the original document")
@@ -253,6 +239,7 @@ impl File {
             _ => bail!("Open a PDF, PPTX, JustRite or Excalidraw file."),
         }
         let p = &file.project;
+        p.validate_edits()?;
         ensure!(
             matches!(p.kind.as_str(), "board" | "pdf" | "pptx")
                 && p.pages.len() == p.sizes.len()
@@ -261,19 +248,21 @@ impl File {
             "Invalid page data"
         );
         fs::create_dir_all(&file.dir)?;
-        if let Some(bytes) = original {
-            atomic(&file.source(), &bytes)?;
+        if matches!(kind.as_str(), "pdf" | "pptx") {
+            fs::copy(path, file.source())?;
+        } else if let Some(temp) = original {
+            temp.persist(file.source())?;
         }
 
         if p.kind == "pptx" && file.deck.is_none() {
-            file.deck = Some(Deck::open(fs::read(file.source())?)?);
+            file.deck = Some(Deck::open(&file.source())?);
         }
         if let Some(deck) = &file.deck {
             ensure!(deck.slides.len() == p.pages.len(), "Slide count changed");
         }
         if p.kind == "pdf" && kind != "pdf" {
             ensure!(
-                pdf::load(&file.source())?.get_pages().len() == p.pages.len(),
+                pdf_sizes(&file.source())?.len() == p.pages.len(),
                 "PDF page count changed"
             );
         }
@@ -295,10 +284,14 @@ impl File {
         } else {
             fs::create_dir_all(&self.dir)?;
         }
-        atomic(
-            &self.dir.join("project.json"),
-            &serde_json::to_vec(&self.project)?,
-        )?;
+        let mut tmp = tempfile::NamedTempFile::new_in(&self.dir)?;
+        {
+            let mut output = BufWriter::new(&mut tmp);
+            serde_json::to_writer(&mut output, &self.project)?;
+            output.flush()?;
+        }
+        tmp.as_file().sync_all()?;
+        tmp.persist(self.dir.join("project.json"))?;
         self.persisted = true;
         atomic(&self.dir.join("title.txt"), self.project.title.as_bytes())
     }
@@ -309,47 +302,64 @@ impl File {
             Rect::from_min_size(Pos2::ZERO, self.project.sizes[i].into())
         }
     }
+    pub fn text_runs(&mut self) -> Result<Vec<Run>> {
+        let src = self.project.source_index(self.project.page);
+        if let Some(deck) = self.deck.as_mut() {
+            return deck.text(src);
+        }
+        let mut doc = pdf::load(&self.source())?;
+        let id = *doc
+            .get_pages()
+            .get(&(src as u32 + 1))
+            .context("Missing page")?;
+        content::pdf_runs(&mut doc, id, None)
+    }
+    pub fn apply_text(&mut self, changes: Changes, renderer: &Renderer) -> Result<()> {
+        let index = self.project.page;
+        let src = self.project.source_index(index);
+        let old = self.project.edits.remove(&src);
+        if !changes.is_empty() {
+            self.project.edits.insert(src, changes);
+        }
+        // Validate the actual output and render before committing the edit.
+        let result = self
+            .project
+            .validate_edits()
+            .and_then(|_| self.page_png(index, renderer));
+        if let Err(e) = result {
+            self.project.edits.remove(&src);
+            if let Some(old) = old {
+                self.project.edits.insert(src, old);
+            }
+            return Err(e);
+        }
+        Ok(())
+    }
     pub fn page_png(&mut self, i: usize, renderer: &Renderer) -> Result<Vec<u8>> {
-        let file = self.dir.join(format!("render-{i}.png"));
+        let file = self.dir.join(self.project.preview_name(i));
         if file.is_file() {
             return Ok(fs::read(file)?);
         }
-        if let Some(deck) = self.deck.as_mut() {
-            let buf = deck.render(i, renderer)?;
-            atomic(&file, &buf)?;
-            return Ok(buf);
-        }
-        let n = (i + 1).to_string();
-        tools::run(
-            &self.dir,
-            "pdftoppm",
-            &[
-                "-f",
-                &n,
-                "-l",
-                &n,
-                "-singlefile",
-                "-cropbox",
-                "-scale-to",
-                "2048",
-                "-png",
-                "original.pdf",
-                &format!("render-{i}"),
-            ],
-        )?;
-        Ok(fs::read(file)?)
+        let src = self.project.source_index(i);
+        let changes = self.project.edits.get(&src);
+        let buf = if let Some(deck) = self.deck.as_mut() {
+            deck.render(src, renderer, changes, 2016)?
+        } else {
+            render_pdf(&self.source(), src, changes, 2048)?
+        };
+        atomic(&file, &buf)?;
+        Ok(buf)
     }
     pub fn save_copy(&self) -> Result<Vec<u8>> {
-        let data = serde_json::to_vec(&self.project)?;
         if self.board() {
-            return Ok(data);
+            return Ok(serde_json::to_vec(&self.project)?);
         }
         let mut zip = zip::ZipWriter::new(Cursor::new(vec![]));
         let opt = zip::write::SimpleFileOptions::default();
         zip.start_file("project.json", opt)?;
-        zip.write_all(&data)?;
+        serde_json::to_writer(&mut zip, &self.project)?;
         zip.start_file("original", opt)?;
-        zip.write_all(&fs::read(self.source())?)?;
+        std::io::copy(&mut fs::File::open(self.source())?, &mut zip)?;
         Ok(zip.finish()?.into_inner())
     }
     pub fn export(&mut self, format: &str, r: &Renderer) -> Result<Vec<u8>> {
@@ -393,14 +403,14 @@ impl File {
                 .deck
                 .as_mut()
                 .context("Open a presentation first")?
-                .annotate(&layers);
+                .annotate(layers, &self.project.edits, &self.project.order);
         }
         ensure!(format == "pdf", "Unknown export format");
         if self.board() {
             return pdf::images(&[layers.remove(0).1], "", &Value::Null);
         }
         if self.project.kind == "pdf" && !redact {
-            if layers.is_empty() {
+            if layers.is_empty() && self.project.order.is_empty() && self.project.edits.is_empty() {
                 return Ok(fs::read(self.source())?);
             }
             let mut mapping = json!({});
@@ -409,16 +419,17 @@ impl File {
                 mapping[(i + 1).to_string()] = json!(overlays.len());
                 overlays.push(data)
             }
-            return pdf::edit(
-                &self.source(),
-                "annotate",
-                &json!({"layers":mapping}),
-                &overlays,
-            );
+            let doc =
+                content::pdf_document(&self.source(), &self.project.edits, &self.project.order)?;
+            return pdf::edit_document(doc, "annotate", &json!({"layers":mapping}), &overlays);
         }
-        let mut pics = vec![];
-        let mut dims = vec![];
-        for i in 0..self.project.pages.len() {
+        let dims = self
+            .project
+            .sizes
+            .iter()
+            .map(|[w, h]| [w * 0.67, h * 0.67])
+            .collect::<Vec<_>>();
+        let pages = (0..self.project.pages.len()).map(|i| -> Result<image::DynamicImage> {
             let mut img = image::load_from_memory(&self.page_png(i, r)?)?.into_rgba8();
             if let Some((_, layer)) = layers.iter().find(|p| p.0 == i) {
                 let fg = image::load_from_memory(layer)?.resize_exact(
@@ -428,12 +439,131 @@ impl File {
                 );
                 image::imageops::overlay(&mut img, &fg.to_rgba8(), 0, 0);
             }
-            let mut png = Cursor::new(Vec::new());
-            img.write_to(&mut png, image::ImageFormat::Png)?;
-            pics.push(png.into_inner());
-            let [w, h] = self.project.sizes[i];
-            dims.push([w * 0.67, h * 0.67]);
+            Ok(image::DynamicImage::ImageRgba8(img))
+        });
+        pdf::image_pages(pages, "", &json!(dims))
+    }
+}
+
+pub fn render_pdf(
+    source: &Path,
+    index: usize,
+    changes: Option<&Changes>,
+    edge: u32,
+) -> Result<Vec<u8>> {
+    let work = tempfile::tempdir()?;
+    let path = if let Some(changes) = changes {
+        let mut doc = content::pdf_document(source, &Edits::from([(index, changes.clone())]), &[])?;
+        let path = work.path().join("edited.pdf");
+        doc.save(&path)?;
+        path
+    } else {
+        source.to_owned()
+    };
+    let n = (index + 1).to_string();
+    tools::run(
+        work.path(),
+        "pdftoppm",
+        &[
+            "-f",
+            &n,
+            "-l",
+            &n,
+            "-singlefile",
+            "-cropbox",
+            "-scale-to",
+            &edge.to_string(),
+            "-png",
+            &path.to_string_lossy(),
+            "page",
+        ],
+    )?;
+    Ok(fs::read(work.path().join("page.png"))?)
+}
+
+// For large PDFs let Poppler inspect just the page tree. This avoids loading
+// image streams for the entire document merely to open the first page.
+fn pdf_sizes(path: &Path) -> Result<Vec<[f32; 2]>> {
+    if path.metadata()?.len() >= 4 * 1024 * 1024 {
+        let work = tempfile::tempdir()?;
+        if let Ok(log) = tools::run(
+            work.path(),
+            "pdfinfo",
+            &["-f", "1", "-l", "1000000", "-box", &path.to_string_lossy()],
+        ) {
+            if log
+                .lines()
+                .any(|s| s.starts_with("Encrypted:") && s.contains("yes"))
+            {
+                bail!("Unlock this document before editing it.")
+            }
+            if let Some(sizes) = poppler_sizes(&log) {
+                return Ok(sizes);
+            }
         }
-        pdf::images(&pics, "", &json!(dims))
+    }
+    let doc = pdf::load(path)?;
+    let mut sizes = vec![];
+    for (_, id) in doc.get_pages() {
+        let [x, y, x2, y2] = pdf::bounds(&doc, id)?;
+        let rotation = pdf::inherit(&doc, id, b"Rotate")
+            .and_then(|v| v.as_i64().ok())
+            .unwrap_or(0);
+        sizes.push(normalize(x2 - x, y2 - y, rotation));
+    }
+    Ok(sizes)
+}
+fn normalize(mut w: f32, mut h: f32, rotation: i64) -> [f32; 2] {
+    if rotation.rem_euclid(180) == 90 {
+        std::mem::swap(&mut w, &mut h)
+    }
+    let scale = 1440. / w.max(h);
+    [w * scale, h * scale]
+}
+fn poppler_sizes(log: &str) -> Option<Vec<[f32; 2]>> {
+    let n = log
+        .lines()
+        .find_map(|s| s.strip_prefix("Pages:"))?
+        .trim()
+        .parse::<usize>()
+        .ok()?;
+    if n == 0 || n > 1_000_000 {
+        return None;
+    }
+    let mut pages = vec![None; n];
+    let mut angles = vec![None; n];
+    for line in log.lines().filter(|s| s.starts_with("Page ")) {
+        let mut f = line.split_ascii_whitespace().skip(1);
+        let idx = f.next()?.parse::<usize>().ok()?.checked_sub(1)?;
+        match f.next()? {
+            "rot:" => *angles.get_mut(idx)? = Some(f.next()?.parse().ok()?),
+            "CropBox:" => {
+                let mut num = || f.next()?.parse::<f32>().ok();
+                let (x, y) = (num()?, num()?);
+                *pages.get_mut(idx)? = Some((num()? - x, num()? - y))
+            }
+            _ => {}
+        }
+    }
+    pages
+        .into_iter()
+        .zip(angles)
+        .map(|(area, angle)| {
+            let (w, h) = area?;
+            Some(normalize(w, h, angle?))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn large_pdf_metadata_keeps_rotated_crop_size() {
+        let log = "Pages: 2\nPage   1 rot: 90\nPage  2 rot: 0\nPage    1 CropBox:   10.00   20.00 410.00 820.00\nPage  2 CropBox: 0 0 400 600\n";
+        let sizes = poppler_sizes(log).unwrap();
+        assert_eq!(sizes[0], [1440., 720.]);
+        assert!((sizes[1][0] - 960.).abs() < 0.01);
+        assert!(poppler_sizes("Pages: 2\nPage   1 rot: 90").is_none());
     }
 }

@@ -1,89 +1,46 @@
 # JustRite
 
-JustRite is a native Rust desktop app for drawing diagrams, annotating PDFs and marking up PowerPoint slides on Windows 10 and 11 x64. Open a file, draw on it and save a separate copy. Your local draft keeps strokes and shapes editable.
+JustRite is a desktop app for Windows 10 and 11 x64. Draw a system diagram, edit a PDF, or present a PowerPoint deck and write on the slides while you talk. The editor, presentation controls, updater and packaging tool are written in Rust. JustRite runs without a web server or a browser.
 
-**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.3.0)
+**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.4.0)
 
-Version 0.3.0 is an unsigned preview. Windows may show an unknown publisher warning. The Windows interface, file dialogs and sample exports were tested under Wine on Linux. Testing on physical Windows hardware and pressure-sensitive pens is still needed.
+![JustRite PowerPoint editor with slide thumbnails, editing tools and a Present button](docs/slides.png)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/projects.png">
-  <img alt="JustRite Home with shortcuts for whiteboards, PDFs and PowerPoint slides" src="docs/home-light.png">
-</picture>
+## Install or update
 
-## Windows desktop
+Close any running copies before setup. Choose a writable folder on your preferred drive, then select **Install**. To run the portable version, extract the entire ZIP and launch **JustRite.exe**. Both versions keep projects in your Windows profile.
 
-Install the EXE or extract the entire portable archive and run **JustRite.exe**. The app follows Windows light or dark mode by default. You can override it in **Settings**. The desktop interface and drawing engine are written in Rust. No browser, WebView2, Node.js, local server or Office installation is required for the editor.
+Choose **Updates** on Home to check GitHub, download a newer version and verify its SHA-256 checksum. Choose **Install update and close JustRite** to save the current draft and launch setup. You can turn off daily startup checks in the same panel. Versions before 0.4.0 need one manual upgrade.
 
-- **Find your projects** on Home. Press Ctrl+K to search, star your favorites and switch between cards and a list. Use the trash icon to move a local project to Trash. You can restore it or delete it permanently there. Your source documents and exported copies stay on disk.
-- **Sketch** with a pressure-sensitive pencil, highlighter and eraser. Add text, images, shapes and sticky notes. Use Space and drag to pan, or scroll to zoom.
-- **Choose any ink color** from the rainbow swatch. Pick from the spectrum, type a HEX value or enter RGB values. The pen cursor shows the chosen color and the exact point where you draw.
-- **Diagram** with 100 searchable symbols for software architecture, data structures, UML, entity relationships, logic gates, computer architecture and more. Connect shapes with arrows and right-click a connector for relationship styles.
-- **Annotate** a PDF or PPTX with the same tools. Press Ctrl+Shift+S to export. Save an editable `.justrite` file for future changes.
-- **Process PDFs** with the 78-entry toolbox. The packages include qpdf, Poppler and English Tesseract OCR. Some conversions need extra programs.
+Version 0.4.0 is an unsigned preview. Windows may show an unknown publisher warning. Windows builds have been tested under Wine on Linux. Physical Windows hardware and pressure-sensitive pen input still need testing.
 
-[Windows guide](docs/windows.md) · [Project library](docs/projects.png) · [Color picker](docs/custom-color.png) · [Light board](docs/native-board.png) · [Dark board](docs/native-dark.png) · [Feature coverage](docs/coverage.md)
+## Edit and present
 
-![A pen cursor at the tip of a custom pink stroke on a PowerPoint slide](docs/pen-cursor.png)
+1. Choose **Edit PDF** or **Edit slides** on Home. Click a thumbnail to jump, or use the arrows under the thumbnails to move the current page or slide.
+2. Click **Edit text** or press **Ctrl+E**. Change an existing text section and choose **Apply changes**. The **T** tool adds new labels. The rainbow swatch lets you use any HEX or RGB color.
+3. Click **Present** to start here, or use **F5** to start at the beginning. Click or press Space to advance. Press **P** to draw, **V** to resume navigation and **Esc** to exit.
+4. Press **Ctrl+Shift+S** to export a separate PDF, PPTX or editable `.justrite` copy. The source document stays intact.
 
-PowerPoint previews approximate complex slides. The exported presentation retains the original slide objects and adds one transparent picture per marked slide. PDF annotations are image overlays. Redaction exports flatten all pages. Keep original documents and review output before sharing.
+[Full-screen slides](docs/presentation.png) · [PDF presentation](docs/pdf-presentation.png) · [Text editor](docs/edit-text.png) · [Project library](docs/projects.png)
 
-## Self-hosted edition
+PowerPoint exports retain native text and slide order, with ink added as a transparent image on each marked slide. Complex layouts may look different from PowerPoint. PDF text editing depends on the embedded text and fonts. For scans, use OCR or annotate with new text. See [feature coverage](docs/coverage.md).
 
-The repository also includes the separate Rust server and React/TypeScript client for live whiteboards and browser PDF workflows. This edition uses Excalidraw and PDF.js. Its collaboration features, file formats and editor differ from the desktop app.
+## Draw and organize
 
-![Self-hosted workspace](docs/workspace.png)
-
-## Run locally
-
-The following steps run the separate self-hosted edition for use through a browser.
-
-Use a current stable Rust toolchain with Cargo, Node.js 22 or 24 with npm, a C compiler, pkg-config and OpenSSL development headers. The build has been tested on Linux x86-64. Run commands from the project root.
-
-For a complete installation on Debian 13, install the following system packages in addition to Rust and Node.js.
-
-```sh
-sudo apt-get update
-sudo apt-get install -y --no-remove build-essential pkg-config libssl-dev openssl qpdf poppler-utils ghostscript tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libreoffice-writer libreoffice-calc libreoffice-impress pandoc fonts-liberation
-make build
-./target/release/justrite
-```
-
-Visit [http://127.0.0.1:3000](http://127.0.0.1:3000). To use another address, supply it as the first argument, for example `./target/release/justrite 127.0.0.1:4000`. The server reads the client from `web/dist` relative to the working directory.
-
-Without Make, run `npm ci` and `npm run build` in `web/`, then `cargo run --release --locked` in the repository root. Node.js is only required to build and test the client.
-
-## First steps in the web edition
-
-1. Open **Quarterly report.pdf** to try the editor. Draw, insert a signature, or reorganize the three pages. **Save** replaces the workspace copy. **Download** creates a separate file.
-2. Open **PDF tools** and select **Merge PDF**. Choose both sample PDFs from **My files**, arrange their order, and download the result. Files submitted directly to a tool stay out of the library unless you choose to save the result.
-3. Open **Product brainstorm**. Choose **Sticky note** and paste multiple lines to create a set of notes. Use the paperclip to bring in pages from a PDF. **Export** can save a PDF back to the library.
-4. Open the same board in another tab to see live cursors and changes. Select your initials on the home page to change the name shown to collaborators.
-5. Use **Create workflow** to save a sequence of operations on this browser. Choose the batch option to process each file separately.
-
-[PDF editor](docs/editor.png) · [Board](docs/board.png) · [Feature coverage](docs/coverage.md) · [HTTP API](docs/api.md)
-
-## Server configuration and privacy
-
-| Environment variable | Behavior |
-| --- | --- |
-| `JUSTRITE_DATA` | Storage directory. Defaults to `.justrite` in the working directory. Use a persistent volume and back it up. |
-| `JUSTRITE_EMPTY` | Set to `1` before the first run to start without example files. Leave unset to seed two PDFs and two boards. |
-| `JUSTRITE_PASSWORD` | A nonempty value enables HTTP Basic authentication with username `justrite`. Leave unset only on a trusted, private instance. |
-
-**This is one shared workspace.** Every person with access can read and modify all files, including items in the trash. A board link identifies a document within that workspace. It grants no access on its own. Display names are browser preferences, not verified identities.
-
-Keep the default loopback binding for local use. For remote access, place an authenticated HTTPS reverse proxy in front of the app and pass WebSocket upgrades for `/api/live/`. Use HTTPS or localhost for clipboard and browser identity APIs. Run a single server process per storage directory under a low-privilege account. Isolate converters and put resource limits around the process before accepting untrusted documents. JustRite does not provide tenant isolation, antivirus scanning or encrypted storage.
-
-Documents submitted to the server are processed there. Individual jobs use temporary directories. Workspace items persist until removed from the trash. Only use certificate signing on a trusted instance because the signing key and password go to the server. A production deployment should protect process arguments, temporary files, crash dumps, logs and backups.
+- Sketch on a zoomable whiteboard with a pressure-aware pencil, highlighter, sticky notes, images and text.
+- Search 100 diagram symbols and connect them with arrows, UML or entity relationships. Start with a [template](docs/home-dark.png) or a [blank board](docs/windows.md#draw-a-diagram).
+- Star favorites, search with **Ctrl+K**, and move drafts to Trash for recovery or permanent deletion. JustRite follows your system appearance unless you select Light or Dark.
+- Use the PDF toolbox for page organization, conversions, OCR and document processing. The package includes qpdf, Poppler and English Tesseract OCR. Optional converters are listed in the [Windows guide](docs/windows.md#pdf-tools).
 
 ## Development
 
-- `cargo run --locked --no-default-features --features desktop --bin justrite-desktop` launches the native editor from source. The Linux test build uses X11 and requires Poppler utilities and qpdf for the PDF checks.
-- `make windows` builds the 64-bit installer and portable ZIP on Linux with the [Windows build prerequisites](docs/windows.md#build-an-installer-on-linux).
-- `make build` installs the locked browser dependencies, builds the static client including fonts and PDF assets, and compiles the Rust release binary.
-- `make check` runs Rust formatting checks, Clippy, unit tests and the TypeScript checker. Install the rustfmt and clippy components first.
-- For UI development, start the built service and run `npm run dev` in `web/`. Vite forwards API and WebSocket requests to port 3000.
-- `make integration` launches a separate seeded server with disposable data. It checks processing, signs a PDF using a temporary test identity, verifies it with pdfsig, and runs Playwright. Use a Playwright Chromium installation or set `CHROMIUM_PATH=/usr/bin/chromium`. The test server uses loopback port 3599 unless `JUSTRITE_TEST_PORT` is set.
+Use a current stable Rust toolchain. Install the platform's graphics libraries, a C compiler, OpenSSL development files, qpdf and Poppler utilities for Linux development and tests.
 
-The processing checks exercise the output structure and selected properties of sample files. Always review important documents after conversion, redaction, or signing.
+```sh
+cargo run --locked
+make check
+make integration
+make windows
+```
+
+[Windows build instructions](docs/windows.md#build-an-installer-on-linux) · [Release and update format](docs/updates.md) · [Components and licenses](docs/dependencies.md)

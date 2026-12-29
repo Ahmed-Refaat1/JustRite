@@ -69,7 +69,7 @@
   {
     "op": "organize",
     "title": "Organize PDF",
-    "description": "Drag, rotate, duplicate and delete pages.",
+    "description": "Save a PDF with selected pages in a custom order, including repeated pages.",
     "color": "teal",
     "fields": [],
     "category": "Organize",
@@ -701,7 +701,7 @@
   {
     "op": "certSign",
     "title": "Certificate signature",
-    "description": "Choose a PDF, then a PKCS #12 identity. The server receives your key and password. Only use a trusted server over HTTPS or localhost.",
+    "description": "Choose a PDF, then a PKCS #12 identity. JustRite signs locally. Keep the identity file and password private.",
     "color": "purple",
     "fields": [
       {
@@ -907,7 +907,7 @@
   {
     "op": "workflow",
     "title": "Create workflow",
-    "description": "Chain and save repeatable processing steps.",
+    "description": "Run a sequence of PDF tools on your files.",
     "color": "purple",
     "fields": [],
     "category": "Automate",

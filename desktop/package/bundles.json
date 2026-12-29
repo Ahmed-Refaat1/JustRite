@@ -1,0 +1,30 @@
+{
+  "qpdf.zip": [
+    "https://github.com/qpdf/qpdf/releases/download/v12.4.4/qpdf-12.4.4-mingw64.zip",
+    "d169daa7986b9da34e336e6f8be10b873f65ae39cf280658f16e168230c00f7f"
+  ],
+  "qpdf-license.txt": [
+    "https://raw.githubusercontent.com/qpdf/qpdf/v12.4.4/LICENSE.txt",
+    "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  ],
+  "poppler.zip": [
+    "https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip",
+    "7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0"
+  ],
+  "poppler-src.tar.xz": [
+    "https://poppler.freedesktop.org/poppler-26.09.0.tar.xz",
+    "8059eadb6805340768f138c465b57f8164c92b4a0773c37ef031ea6c0d987b2e"
+  ],
+  "tesseract.exe": [
+    "https://github.com/tesseract-ocr/tesseract/releases/download/5.5.6/tesseract-ocr-w64-setup-5.5.6.20261219.exe",
+    "094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8"
+  ],
+  "eng.traineddata": [
+    "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata",
+    "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+  ],
+  "osd.traineddata": [
+    "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/osd.traineddata",
+    "9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"
+  ]
+}

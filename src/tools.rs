@@ -1,5 +1,5 @@
 //! Request-scoped processing. Filenames, executable names and switches are
-//! controlled by the server. Input documents exist only in a per-job directory.
+//! controlled by the desktop app. Input documents exist only in a per-job directory.
 use crate::pdf;
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -237,7 +237,7 @@ fn missing(program: &str) -> String {
 }
 #[cfg(not(windows))]
 fn missing(program: &str) -> String {
-    format!("{program} is required for this tool. Install it on the JustRite server.")
+    format!("{program} is required for this tool. Install it and restart JustRite.")
 }
 pub(crate) fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
     #[cfg(not(windows))]

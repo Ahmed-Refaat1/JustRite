@@ -21,13 +21,14 @@ pub(in crate::studio) struct Home {
     error: Option<String>,
     images: HashMap<&'static str, TextureHandle>,
     previews: HashMap<ThumbKey, Option<TextureHandle>>,
-    request: mpsc::Sender<(ThumbKey, PathBuf)>,
+    seen: std::collections::HashSet<ThumbKey>,
+    request: mpsc::SyncSender<(ThumbKey, PathBuf)>,
     ready: mpsc::Receiver<Thumb>,
 }
 impl Home {
     pub(in crate::studio) fn new(root: &Path, ctx: &Context) -> Self {
-        let (request, jobs) = mpsc::channel::<(ThumbKey, PathBuf)>();
-        let (published, ready) = mpsc::channel();
+        let (request, jobs) = mpsc::sync_channel::<(ThumbKey, PathBuf)>(4);
+        let (published, ready) = mpsc::sync_channel(2);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let mut renderer = None;
@@ -53,6 +54,7 @@ impl Home {
             earlier: !files::earlier_projects(root).is_empty(),
             images: HashMap::new(),
             previews: HashMap::new(),
+            seen: Default::default(),
             request,
             ready,
         };
@@ -94,6 +96,12 @@ impl Home {
         self.tab = tab;
         self.query.clear();
     }
+    pub(in crate::studio) fn release_images(&mut self) {
+        self.images.clear();
+        self.previews.clear();
+        self.seen.clear();
+        while self.ready.try_recv().is_ok() {}
+    }
     fn load_ready(&mut self, ctx: &Context) {
         while let Ok((key, image)) = self.ready.try_recv() {
             if let Some(slot) = self.previews.get_mut(&key) {
@@ -104,15 +112,14 @@ impl Home {
     }
     fn thumbnail(&mut self, item: &Entry, root: &Path) -> Option<&TextureHandle> {
         let key = (item.id, item.modified);
-        self.previews
-            .entry(key)
-            .or_insert_with(|| {
-                if let Ok(path) = item.path(root) {
-                    let _ = self.request.send((key, path));
-                }
-                None
-            })
-            .as_ref()
+        self.seen.insert(key);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.previews.entry(key)
+            && let Ok(path) = item.path(root)
+            && self.request.try_send((key, path)).is_ok()
+        {
+            e.insert(None);
+        }
+        self.previews.get(&key)?.as_ref()
     }
 }
 fn title(ui: &Ui, p: Pos2, align: Align2, text: &str, size: f32, color: Color32) {
@@ -243,9 +250,9 @@ impl Studio {
             self.open();
         }
         let step = if self.home.earlier {
-            ((r.height() - 210.) / 10.).clamp(32., 46.)
+            ((r.height() - 214.) / 11.).clamp(31., 46.)
         } else {
-            ((r.height() - 250.) / 8.).clamp(35., 46.)
+            ((r.height() - 214.) / 10.).clamp(34., 46.)
         };
         let top = 148.;
         for (idx, (name, glyph)) in [
@@ -258,6 +265,7 @@ impl Studio {
             ("PDF tools", ic::STACK),
             ("Earlier projects", ic::CLOCK_COUNTER_CLOCKWISE),
             ("Trash", ic::TRASH),
+            ("Updates", ic::DOWNLOAD_SIMPLE),
             ("Settings", ic::GEAR_SIX),
         ]
         .into_iter()
@@ -267,8 +275,9 @@ impl Studio {
                 continue;
             }
             let y = match idx {
-                8 => r.bottom() - step * 2. - 16.,
-                9 => r.bottom() - step - 16.,
+                8 => r.bottom() - step * 3. - 16.,
+                9 => r.bottom() - step * 2. - 16.,
+                10 => r.bottom() - step - 16.,
                 _ => top + step * idx as f32 + if idx >= 5 { 22. } else { 0. },
             };
             if idx == 5 || idx == 8 {
@@ -298,6 +307,10 @@ impl Studio {
             } else {
                 label(ui, at, Align2::LEFT_CENTER, name, sz, color)
             }
+            if name == "Updates" && self.updater.available() {
+                ui.painter()
+                    .circle_filled(row.right_center() - vec2(17., 0.), 4.5, s.solid);
+            }
             if idx == 8 && !self.home.trash.is_empty() {
                 label(
                     ui,
@@ -310,7 +323,7 @@ impl Studio {
             }
             if response.clicked() {
                 match name {
-                    "PDF tools" | "Settings" | "Earlier projects" => self.show(name),
+                    "PDF tools" | "Settings" | "Earlier projects" | "Updates" => self.show(name),
                     _ => {
                         self.home.choose(name);
                         if let Err(e) = self.home.refresh(&self.root) {
@@ -445,7 +458,7 @@ impl Studio {
                 0xffffff,
             ),
             (
-                "Annotate PDF",
+                "Edit PDF",
                 "Open a PDF file",
                 ic::ARROW_UP_RIGHT,
                 include_str!("../../../desktop/art/pdf.svg"),
@@ -454,7 +467,7 @@ impl Studio {
                 0x7f312d,
             ),
             (
-                "Annotate slides",
+                "Edit slides",
                 "Open a PPTX file",
                 ic::ARROW_UP_RIGHT,
                 include_str!("../../../desktop/art/slides.svg"),
@@ -1078,6 +1091,7 @@ impl Studio {
         let all = ui.max_rect();
         let width = if all.width() >= 1090. { 219. } else { 187. };
         let pad = if all.width() >= 1120. { 36. } else { 20. };
+        self.home.seen.clear();
         self.home.load_ready(ui.ctx());
         self.side_menu(ui, s, rect(0., 0., width, all.height()));
         let main = rect(
@@ -1122,5 +1136,9 @@ impl Studio {
                     ui.add_space(30.);
                 });
         });
+        self.home.previews.retain(|k, _| self.home.seen.contains(k));
+        if !self.home.visible {
+            self.home.release_images();
+        }
     }
 }

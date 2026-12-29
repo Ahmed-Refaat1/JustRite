@@ -1,9 +1,11 @@
+mod content;
 mod drawing;
 mod files;
 mod library;
 mod shapes;
 mod slides;
 mod toolbox;
+mod updates;
 mod view;
 use anyhow::Result;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -18,6 +20,7 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
+pub use updates::check_report;
 
 #[derive(Default)]
 enum Drag {
@@ -29,9 +32,35 @@ enum Drag {
     Draw(usize),
     Erase,
 }
+struct Snapshot {
+    items: Vec<Item>,
+    changes: Option<content::Changes>,
+}
+impl Snapshot {
+    fn cost(&self) -> usize {
+        self.items
+            .iter()
+            .map(|i| {
+                std::mem::size_of::<Item>()
+                    + i.points.len() * 8
+                    + i.pressure.len() * 4
+                    + i.label.len()
+                    + i.kind.len()
+            })
+            .sum::<usize>()
+            + self
+                .changes
+                .iter()
+                .flat_map(|m| m.values())
+                .map(String::len)
+                .sum::<usize>()
+    }
+}
 pub struct Studio {
     root: PathBuf,
     home: view::Home,
+    doc: view::DocumentView,
+    updater: updates::Updater,
     ink: view::Ink,
     file: File,
     renderer: Renderer,
@@ -56,8 +85,8 @@ pub struct Studio {
     overlay: Option<TextureHandle>,
     redraw: bool,
     last_rect: Rect,
-    undo: Vec<Vec<Item>>,
-    redo: Vec<Vec<Item>>,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
     dirty: Option<Instant>,
     status: Option<(String, Instant)>,
     panel: String,
@@ -153,7 +182,9 @@ impl Studio {
         Ok(Self {
             home,
             ink,
-            sidebar: file.board(),
+            doc: view::DocumentView::new(),
+            updater: updates::Updater::new(&root, ctx),
+            sidebar: true,
             file,
             root,
             renderer: Renderer::new(),
@@ -205,12 +236,30 @@ impl Studio {
         self.dirty = Some(Instant::now());
         self.redraw = true;
     }
-    fn checkpoint(&mut self) {
-        if self.undo.len() >= 60 {
-            self.undo.remove(0);
+    fn snapshot(&self) -> Snapshot {
+        let p = &self.file.project;
+        Snapshot {
+            items: self.items().to_vec(),
+            changes: p.edits.get(&p.source_index(p.page)).cloned(),
         }
-        self.undo.push(self.items().to_vec());
+    }
+    fn record(&mut self, snapshot: Snapshot) {
+        self.undo.push(snapshot);
+        // Keep an absolute cap as well as a step count. Image payloads are shared.
+        let mut remaining = 16usize * 1024 * 1024;
+        let mut keep = 0;
+        for undo in self.undo.iter().rev().take(60) {
+            let Some(left) = remaining.checked_sub(undo.cost()) else {
+                break;
+            };
+            remaining = left;
+            keep += 1;
+        }
+        self.undo.drain(..self.undo.len() - keep.max(1));
         self.redo.clear();
+    }
+    fn checkpoint(&mut self) {
+        self.record(self.snapshot());
     }
     fn undo(&mut self, redo: bool) {
         let old = if redo {
@@ -219,7 +268,19 @@ impl Studio {
             self.undo.pop()
         };
         if let Some(old) = old {
-            let curr = std::mem::replace(self.items_mut(), old);
+            let p = &mut self.file.project;
+            let src = p.source_index(p.page);
+            let items = std::mem::replace(&mut p.pages[p.page], old.items);
+            let changes = p.edits.remove(&src);
+            let need_reload = old.changes != changes;
+            if let Some(changes) = old.changes {
+                p.edits.insert(src, changes);
+            }
+            if need_reload {
+                self.page_tex = None;
+                self.doc.clear_previews();
+            }
+            let curr = Snapshot { items, changes };
             if redo {
                 self.undo.push(curr)
             } else {
@@ -246,6 +307,7 @@ impl Studio {
             return;
         }
         self.file.project.page = next;
+        self.doc.follow = true;
         self.page_tex = None;
         self.undo.clear();
         self.redo.clear();
@@ -267,6 +329,8 @@ impl Studio {
         self.redo.clear();
         self.file = File::blank(&self.root, false);
         self.home.visible = true;
+        self.doc = Default::default();
+        self.palette.clear();
         self.status = None;
         if let Err(e) = self.home.refresh(&self.root) {
             self.notify(e.to_string())
@@ -299,11 +363,14 @@ impl Studio {
                 if !self.ink.exact {
                     self.color = if self.file.board() { INK } else { BLUE };
                 }
-                self.sidebar = self.file.board();
+                self.sidebar = true;
+                self.doc = Default::default();
+                self.home.release_images();
+                self.palette.clear();
                 self.panel.clear();
                 self.page(self.file.project.page);
                 if self.file.project.kind == "pptx" {
-                    self.notify("PowerPoint preview  ·  Save as PPTX to keep the original slides.")
+                    self.notify("F5 to present from the start   ·   Shift+F5 from here")
                 }
             }
             Err(e) => self.notify(format!("{e:#}")),
@@ -381,7 +448,7 @@ impl Studio {
             self.center + size * 0.5,
             INK,
         );
-        item.image = STANDARD.encode(data.into_inner());
+        item.image = STANDARD.encode(data.into_inner()).into();
         self.checkpoint();
         self.items_mut().push(item);
         self.selection = Some(self.items().len() - 1);
@@ -641,7 +708,10 @@ impl Studio {
                 self.panel.clear()
             } else if self.home.visible {
                 self.home.escape()
+            } else if self.doc.show.is_some() {
+                self.stop_show(ctx);
             } else if self.full {
+                self.fit = true;
                 self.full = false
             } else {
                 self.choose("Select");
@@ -649,6 +719,10 @@ impl Studio {
             return;
         }
         if !self.panel.is_empty() || ctx.wants_keyboard_input() {
+            return;
+        }
+        if self.doc.show.is_some() {
+            self.show_keys(ctx);
             return;
         }
         let modifiers = ctx.input(|i| {
@@ -678,6 +752,10 @@ impl Studio {
                 self.home.search_focus = true;
             }
             if self.home.visible {
+                return;
+            }
+            if key(Key::E) && !self.file.board() {
+                self.edit_text();
                 return;
             }
             if key(Key::W) {
@@ -723,6 +801,10 @@ impl Studio {
         if key(Key::Delete) || key(Key::Backspace) {
             self.delete()
         }
+        if !self.file.board() && (key(Key::F5) || key(Key::F11)) {
+            self.present(ctx, key(Key::F5) && !modifiers.shift);
+            return;
+        }
         if key(Key::F11) {
             self.full = !self.full;
             self.fit = true;
@@ -764,6 +846,7 @@ impl eframe::App for Studio {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
         if self.panel.is_empty()
+            && self.doc.show.is_none()
             && let Some(file) =
                 ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone()))
         {
@@ -785,6 +868,12 @@ impl eframe::App for Studio {
             self.dark = dark;
             self.palette.clear();
             self.redraw = true;
+        }
+        if let Some(note) = self.updater.poll()
+            && self.doc.show.is_none()
+            && self.panel.is_empty()
+        {
+            self.notify(note);
         }
         self.keys(ctx);
         if let Some(start) = self.dirty {

@@ -73,11 +73,18 @@ impl Renderer {
             font_family: "Inter".to_string(),
             ..Default::default()
         };
-        let db = opt.fontdb_mut();
-        db.load_font_data(include_bytes!("../../desktop/fonts/Inter.ttf").to_vec());
-        db.load_font_data(include_bytes!("../../desktop/fonts/Caveat.ttf").to_vec());
-        db.load_system_fonts();
-        db.set_sans_serif_family("Inter");
+        static FONTS: std::sync::OnceLock<std::sync::Arc<usvg::fontdb::Database>> =
+            std::sync::OnceLock::new();
+        opt.fontdb = FONTS
+            .get_or_init(|| {
+                let mut db = usvg::fontdb::Database::new();
+                db.load_font_data(include_bytes!("../../desktop/fonts/Inter.ttf").to_vec());
+                db.load_font_data(include_bytes!("../../desktop/fonts/Caveat.ttf").to_vec());
+                db.load_system_fonts();
+                db.set_sans_serif_family("Inter");
+                std::sync::Arc::new(db)
+            })
+            .clone();
         Self { opt }
     }
     pub fn raster(&self, svg: &str, w: u32, h: u32) -> Result<tiny_skia::Pixmap> {
@@ -124,7 +131,7 @@ pub struct Item {
     #[serde(default)]
     pub to: u64,
     #[serde(default)]
-    pub image: String,
+    pub image: std::sync::Arc<str>,
 }
 impl Item {
     pub fn new(id: u64, kind: &str, a: Pos2, b: Pos2, color: u32) -> Self {
@@ -142,7 +149,7 @@ impl Item {
             pressure: vec![],
             from: 0,
             to: 0,
-            image: String::new(),
+            image: "".into(),
         }
     }
     pub fn tint(&self) -> u32 {
@@ -643,7 +650,7 @@ pub fn sample() -> Vec<Item> {
     out
 }
 
-/// Native counterparts for the original browser workspace's starter boards.
+/// Native starter boards.
 pub fn template(name: &str) -> Vec<Item> {
     let mut items = Vec::new();
     let mut add =

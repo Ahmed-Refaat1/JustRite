@@ -80,6 +80,29 @@ pub fn diagnostics() -> Result<()> {
         first == reopened.page_png(0, &r)? && second != reopened.page_png(1, &r)?,
         "Incorrect PowerPoint annotation placement"
     );
+    slides.project.page = 1;
+    let key = slides
+        .text_runs()?
+        .iter()
+        .find(|r| r.original == "Cache")
+        .context("Missing slide text")?
+        .key;
+    slides.apply_text([(key, "RAM & SSD".to_owned())].into(), &r)?;
+    slides.project.move_page(0);
+    let changed = root.join("reordered.pptx");
+    fs::write(&changed, slides.export("pptx", &r)?)?;
+    let mut restored = File::open(root, &changed)?;
+    ensure!(
+        restored
+            .text_runs()?
+            .iter()
+            .any(|r| r.original == "RAM & SSD"),
+        "PPTX source edit lost"
+    );
+    ensure!(
+        restored.page_png(1, &r)? == first,
+        "PowerPoint order or ink location changed"
+    );
     ensure!(fs::read(pptx)? == deck, "Source PowerPoint changed");
 
     let original = pdf::sample("Quarterly report.pdf")?;
@@ -105,6 +128,33 @@ pub fn diagnostics() -> Result<()> {
     );
     let mut copy = File::open(root, &result)?;
     ensure!(before != copy.page_png(0, &r)?, "Missing pencil annotation");
+    let key = loaded
+        .text_runs()?
+        .iter()
+        .find(|r| r.original == "Quarterly Report")
+        .context("PDF text missing")?
+        .key;
+    loaded.apply_text([(key, "Annual Review".to_owned())].into(), &r)?;
+    loaded.project.move_page(1);
+    let draft = root.join("revised.justrite");
+    fs::write(&draft, loaded.save_copy()?)?;
+    let mut revised = File::open(root, &draft)?;
+    ensure!(
+        revised.project.pages[1].len() == 1 && revised.project.pages[0].is_empty(),
+        "Ink order incorrect"
+    );
+    let changed = root.join("revised.pdf");
+    fs::write(&changed, revised.export("pdf", &r)?)?;
+    tools::run(root, "qpdf", &["--check", "revised.pdf"])?;
+    let text = tools::run(
+        root,
+        "pdftotext",
+        &["-f", "2", "-l", "2", "revised.pdf", "-"],
+    )?;
+    ensure!(
+        text.contains("Annual Review") && !text.contains("Quarterly Report"),
+        "PDF text edit or order lost"
+    );
     ensure!(fs::read(src)? == original, "Source PDF changed");
     Ok(())
 }

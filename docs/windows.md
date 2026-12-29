@@ -4,10 +4,18 @@
 
 Use 64-bit Windows 10 or 11 with a current OpenGL graphics driver. These preview builds are unsigned, so Windows may show an unknown publisher warning.
 
-- **Installer** — Close running copies, run `JustRite-Setup-x64.exe` and open JustRite from Start. Setup installs under `%LOCALAPPDATA%\Programs\JustRite`, adds Start and desktop shortcuts and registers **Open with** for PDF, PPTX, JustRite and Excalidraw files. Your default apps stay unchanged.
+- **Installer** — Close running copies, run `JustRite-Setup-x64.exe` and open JustRite from Start. Choose a writable folder on any drive. Setup defaults to `%LOCALAPPDATA%\Programs\JustRite` on first use and remembers the last installation folder for upgrades. It adds Start and desktop shortcuts and registers **Open with** for PDF, PPTX, JustRite and Excalidraw files. Your default apps stay unchanged.
 - **Portable ZIP** — Extract the entire `JustRite-Portable-x64.zip` and run `JustRite\JustRite.exe`. Keep the adjacent tools folder. Both builds store local drafts in your Windows profile.
 
 The native editor uses Rust with egui, eframe and resvg. The Windows package has no JavaScript client, browser runtime or local HTTP service. It comes with fonts, an icon set and separate PDF processing utilities. PowerPoint preview and annotation work without installing Office.
+
+![Choose a folder on the install location screen](installer.png)
+
+## Updates
+
+Open **Updates** on Home, or open **Settings → Check for updates**. The app checks GitHub at startup at most once per day by default. Clear the startup checkbox for manual checks only. You can use the editor offline.
+
+For a newer release, select **Download and verify update**. When verification finishes, select **Install update and close JustRite**. The app saves the active draft and launches Windows setup. Confirm the folder and follow the installer. Portable users can install a separate copy or download and extract the new portable ZIP. A manual check includes preview releases. See [how verification works](updates.md).
 
 ## Manage projects
 
@@ -38,13 +46,44 @@ JustRite remembers your last nine custom colors across boards, PDFs and slides. 
 4. Choose the pencil and a width. Supported input devices supply pressure. Mouse strokes taper at the ends and change weight with movement. The settings menu offers System, Light and Dark appearances. The board adjusts its native palette while slide and page colors stay unchanged.
 5. Use **Save as** to create an editable `.justrite` copy, a PNG, an SVG or an image-based PDF. The exported board uses a white background. SVG viewers need Caveat and Inter or will substitute available fonts.
 
-## Annotate documents
+## Edit and present documents
 
-Press **Ctrl+O**, choose **Open**, or drop a PDF or PPTX onto the window. The app starts in pencil mode for documents. Use the lower-right arrows, Page Up or Page Down to change pages. Click the page counter to jump. Use **Ctrl+S** to save the local draft or **Ctrl+Shift+S** to export a separate copy. Choose a new filename when saving an export.
+Click **Edit slides** or **Edit PDF** on Home. The left panel shows slide or page thumbnails. Its **Shapes** tab opens the symbol library. Click a thumbnail to jump to it. The up and down arrows below the list move the selected page, its annotations and its edits together. Use the opposite arrow to reverse a move.
 
-- **PDF** — Adds a transparent image over each marked page. Original text usually remains selectable. Marks are separate editable objects only in the JustRite draft. Editing a digitally signed document can invalidate its signature. Unlock password-protected files with an authorized password before opening them.
-- **PowerPoint** — Reads slide order, basic text and colors, pictures, common shapes and tables directly from the PPTX. Fonts, wrapping, cropping, charts, SmartArt, templates and complex layouts can differ. The viewer does not play animations or video. PPTX export preserves existing package parts and adds one transparent picture on each marked slide. Check positioning in PowerPoint. Exporting slides to PDF uses images of the preview.
-- **Editable copy** — A document `.justrite` contains the original document and local marks. Use this for revising notes later. It is a native project format and cannot be edited by the web client.
+![Slide thumbnails and the document toolbar](slides.png)
+
+Click **Edit text** or press **Ctrl+E**. Find the relevant line and type a replacement. **Reset** restores the source text for that line. **Apply changes** saves edits in the draft. Undo and redo work on the current page until you switch pages. Use short replacements because text keeps the original formatting and can overlap nearby content.
+
+![Edit an existing PDF title](edit-text.png)
+
+- In a presentation, each text section corresponds to an editable text run, including supported table cells. A phrase with different formatting can span multiple entries.
+- In a PDF, editing depends on the text operators and available font glyphs. A missing glyph, custom encoding, embedded form or image can prevent direct editing. The **Text** tool adds a new label. Scans may require OCR.
+- Keep a separate editable draft. Replacing text does not securely redact sensitive data.
+
+### Full-screen presentation
+
+**Present**, **Shift+F5** and **F11** start at the current slide or PDF page. **F5** starts at the beginning. Move the pointer to reveal the presentation toolbar.
+
+![Full-screen view with live ink and presentation controls](presentation.png)
+
+| During a show | Action |
+| --- | --- |
+| Click, Enter, Space, Right, Down or Page Down | Advance. Moving past the final page ends the show. |
+| Right-click, Left, Up or Page Up | Go back |
+| Home or End | Jump to the first or last page |
+| P, M or E | Use the pencil, highlighter or eraser |
+| V | Return to click navigation |
+| Esc | Leave the show and continue editing |
+
+[Presenting a PDF](pdf-presentation.png) works the same way. Ink added during a show stays in the draft. Slide animations and media playback are unavailable.
+
+### Save a copy
+
+Use **Ctrl+S** to save the local draft or **Ctrl+Shift+S** to export a separate copy. Choose a new filename when saving an export.
+
+- **PDF** — Saves text edits and page order, then adds a transparent image over each marked page. PDF text usually remains selectable. Marks are separate editable objects only in the JustRite draft. Editing a digitally signed document can invalidate its signature. Unlock password-protected files with an authorized password before opening them.
+- **PowerPoint** — Reads slide order, basic text and colors, pictures, common shapes and tables directly from the PPTX. Fonts, wrapping, cropping, charts, SmartArt, templates and complex layouts can differ. The viewer does not play animations or video. PPTX export writes the new text and slide order, preserves unrelated parts and adds one transparent picture on each marked slide. Check positioning in PowerPoint. Exporting slides to PDF uses images of the preview.
+- **Editable copy** — A document `.justrite` contains the original document and local marks. Use this for revising notes later. It also includes the page order and native text edits. Use version 0.4.0 or newer to keep these changes.
 - **Redaction** — Use **PDF tools → Redact PDF**. Draw rectangles with margins over sensitive content. Saving as PDF rasterizes every page and removes the underlying text. Ordinary filled shapes and highlights do not redact. The local project and editable exports retain the complete original. Inspect the final PDF before sharing.
 
 The PDF toolbox can take the original PDF or files selected from disk. To use a marked copy for another conversion, export that copy first. Some operations, including PDF rendering, depend on bundled helper programs. Files are limited to 256 MB. Long or graphics-heavy documents can take substantial time and memory.
@@ -62,13 +101,15 @@ The PDF toolbox can take the original PDF or files selected from disk. To use a 
 | Ctrl+Z, Ctrl+Y | Undo or redo on the active page |
 | Ctrl+C, Ctrl+V, Ctrl+D | Copy, paste or duplicate a selected object inside the editor |
 | Space and drag, mouse wheel, Ctrl+0 | Pan, zoom or fit the content |
-| F11, Escape | Toggle focus mode or exit |
+| Ctrl+E | Edit text on this page or slide |
+| F5, Shift+F5 | Present from the beginning or the current page |
+| F11, Escape | Enter or leave full screen for documents or focus mode for boards |
 
 ## Local data and privacy
 
 Close JustRite and back up `%LOCALAPPDATA%\JustRite\Studio`. It holds draft metadata, imported documents, page previews and settings. The `JUSTRITE_DATA` environment variable overrides this location. Uninstalling keeps your data. Use trusted files, avoid opening one draft in multiple windows at once and protect local copies. Local storage is unencrypted.
 
-The old `Workspace` folder stays in place. **Earlier projects** can import older workspace PDFs and basic board scenes as new drafts. Excalidraw import is best effort. It can lose groups, rotations, styling, attachments, connector bindings and collaboration metadata. Keep originals and export a reference image before migrating complex boards. The self-hosted web edition remains available for collaboration.
+The old `Workspace` folder stays in place. **Earlier projects** can import older workspace PDFs and basic board scenes as new drafts. Excalidraw import is best effort. It can lose groups, rotations, styling, attachments, connector bindings and collaboration metadata. Keep originals and export a reference image before migrating complex boards.
 
 ## PDF tools
 
@@ -86,18 +127,18 @@ Restart JustRite after installing optional tools. The app looks in its bundled t
 
 ## Build an installer on Linux
 
-Use Python 3.11+, a current stable Rust and Cargo toolchain, curl, Perl, Make, an x64 MinGW-w64 cross toolchain with windres, 7-Zip with NSIS extraction and NSIS 3.11 with amd64-unicode support. On Debian 13 the Windows packaging tools are available as `gcc-mingw-w64-x86-64-posix`, `binutils-mingw-w64-x86-64`, `7zip`, `nsis` and `nsis-common`. Run from the repository root.
+Use a current stable Rust and Cargo toolchain, curl, CMake, Perl, Make, a C compiler, an x64 MinGW-w64 cross toolchain with windres, 7-Zip with NSIS extraction and NSIS 3.11 with amd64-unicode support. On Debian 13 the Windows packaging tools are available as `gcc-mingw-w64-x86-64-posix`, `binutils-mingw-w64-x86-64`, `7zip`, `nsis` and `nsis-common`. Run from the repository root.
 
 ```sh
 rustup target add x86_64-pc-windows-gnu
 make windows
 ```
 
-The build compiles `justrite-desktop` with vendored OpenSSL and the `desktop` feature. It disables the default `server` feature. The package script verifies checksums for each separately downloaded runtime or license. It collects notices, selects helper programs and their DLL dependencies, and creates both files under `target/windows/`. Set `SEVENZIP` to a custom 7z executable or `JUSTRITE_BUNDLES` to a cache of the pinned downloads. The source archive excludes dependency caches and built binaries.
+The build compiles the desktop app with vendored OpenSSL. The Rust packaging tool verifies checksums for each separately downloaded runtime or license. It collects notices, selects helper programs and their DLL dependencies, and creates both files under `target/windows/`. Set `SEVENZIP` to a custom 7z executable or `JUSTRITE_BUNDLES` to a cache of the pinned downloads. The source archive excludes dependency caches and built binaries.
 
 ## Verify a build
 
-Run the following in PowerShell from the installed or extracted folder. The self-test works in an isolated temporary workspace, draws all library symbols, saves pencil pressure and custom colors, moves a sample draft to Trash and restores it, annotates a sample presentation and verifies a PDF export with qpdf and Poppler.
+Run the following in PowerShell from the installed or extracted folder. The self-test works in an isolated temporary workspace, draws all library symbols, saves pencil pressure and custom colors, moves a sample draft to Trash and restores it, edits text in a PDF and presentation, reorders them and verifies the exported files with qpdf and Poppler.
 
 ```powershell
 $run = Start-Process .\JustRite.exe -ArgumentList '--self-test' -Wait -PassThru

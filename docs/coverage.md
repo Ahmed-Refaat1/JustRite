@@ -1,48 +1,31 @@
-# Feature coverage
+# Desktop feature coverage
 
-JustRite runs as a Windows desktop app or a self-hosted workspace. The [tool index](api.md#processing-index) lists the exact processing operations. The catalog has 78 entries, including individual editing modes, a format picker and a workflow builder. The reference for the PDF workflows is the [Stirling-PDF v3.6.2 editor registry](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.2/frontend/src/editor/core/data/useTranslatedToolRegistry.tsx).
+JustRite 0.4.0 is a local Windows x64 application written in Rust. See the [Windows guide](windows.md) for the controls, installation and optional converters.
 
-## Windows 0.3 desktop
-
-The [Windows guide](windows.md) describes the native Rust editor. The PDF processing engine and catalog are shared. The desktop app has its own board, document viewer, shape library, project manager and workflow controls. It can edit individual marks on PDFs and PowerPoint slides in local drafts. It does not implement all of the browser editor or any live sessions.
-
-| Feature | Desktop behavior |
-| --- | --- |
-| Home | Project previews and list, title search, project types, favorites, sorting, templates, Trash, restore and permanent deletion of local drafts |
-| Ink | Pen and highlighter cursors, custom colors from the spectrum, HEX and RGB entry, nine recent colors and recoloring of selected marks |
-| Board | 100 searchable symbols across nine groups, hand-drawn outlines, five starter templates, pressure-aware pencil, marker, text, notes, images, object editing and connected shapes |
-| Saving | Local autosave and editable native files. Board export to PNG, SVG or an image-based PDF. Basic Excalidraw import is approximate. |
-| Documents | Multi-page ink and shapes, text overlays, slide navigation, annotated PDF and PPTX copies. Full-fidelity Office rendering and conversion to native PowerPoint ink are outside this preview. |
-| Privacy | Editable files preserve their source. PDF exports containing a redaction box are fully rasterized. A filled shape or highlighter does not remove text. |
-| Collaboration | Use the separate browser edition for shared boards, live cursors, reactions, votes and timers. |
-
-## Browser PDF workflows
-
-| Area | Available | Limits |
+| Area | Supported | Limitations |
 | --- | --- | --- |
-| Reading and editing | Thumbnails, page navigation, find text, zoom, print, freehand ink, highlights, lines, rectangles, ellipses, text, image placement, erasing added marks, undo and redo | Ink and other additions become page overlays on save. Undo history is local to the open editor. |
-| Text and forms | Overlay new text, replace horizontal text runs, locate widget bounds, add check marks and fill visible fields | Replacement covers the old line and flattens all pages. Complex layouts, rotated text, exact font matching, editable field values and automatic form detection are incomplete or unavailable. |
-| Pages | Page ordering and duplication, splitting by count, chapter or size, page extraction and removal, margin crop, rotation, scaling, page numbers, booklet, multiple pages per sheet, overlay and long-page layout | Cropping only changes the visible region. Layout operations can discard interactive features, outlines, tags and rotation metadata. Splitting by size can yield more parts than necessary. |
-| Conversion | Images, Office documents, Markdown, PNG, JPEG, DOCX, PPTX, CSV, text, HTML and PDF archiving settings | PowerPoint slides contain page images. Table detection uses whitespace. Office conversion depends on fonts and import filters. Validate archival output independently. No URL fetching, video or e-book conversion. |
-| Optimization | Compression, linearization, repair, OCR, blank detection, orientation detection, color and contrast operations, splitting scans into tiles | Install the matching Tesseract language packs. Scan detection uses heuristics. Some conversions rasterize pages and can change their physical dimensions. |
-| Signing | Draw or type a visual signature. Use a PKCS #12 identity for a separate digital signing operation. Inspect signatures with pdfsig. | Certificate signing creates an invisible detached signature on an unsigned file. Later edits invalidate it. Trust depends on the certificate chain. No hardware tokens, timestamp authority, additional signatures or participant routing. |
-| Privacy | Password protection, authorized unlocking, permissions, removal of common PDF features, manual redaction | Redaction creates an image-only output. Inspect every marked area. The original stays in the workspace if you download a copy. Sanitization is best effort. There is no automated sensitive-data detection. |
-| Inspection | Text diff, fonts, script listing, metadata, structural check, tags and accessibility indicators | These checks cannot certify compliance or safety. They do not include visual diffing or AI classification. |
-| Automation | Batch uploads, ZIP results, ordered API pipelines and locally stored workflow recipes | No watch folders, distributed job queue, tenant-specific keys, cloud-drive synchronization or webhook delivery. |
+| Projects | Previews, search, filters, favorites, sorting, templates, Trash and restore | Local drafts in the Windows profile. No shared sessions or cloud sync. |
+| Whiteboards | 100 searchable symbols, nine connector styles, freehand pencil, highlighting, text, notes, shapes and images | Stylus pressure depends on device support. Basic Excalidraw imports can lose styling and attachments. |
+| Document editing | Edit existing text, reorder slides and pages, add ink, shapes, labels and images, undo changes on the current page | Changes use the original text positions and styles. Check for overflow. Undo history resets on page changes. |
+| PDF | Edit supported text operators, keep searchable text, annotate, export copies and rasterize redactions | A scan may require OCR. Some font encodings, missing glyphs, inline images and text inside embedded forms cannot be edited directly. Editing a signed PDF can invalidate the signature. |
+| PowerPoint | Read PPTX, edit text runs and table text, reorder slides, export native text and slide order with transparent ink images | The preview approximates fonts, cropping, layouts, charts and SmartArt. Animations, audio, video, native PowerPoint ink and full Office authoring are outside this version. |
+| Presentations | Full-screen PDF and PPTX, thumbnail navigation in the editor, shortcuts, automatic hiding of controls and live ink | One display. PowerPoint presenter notes are not shown. |
+| Save and export | Autosave, editable JustRite copies, PDF and PPTX copies, PNG and SVG board exports | A JustRite file retains its complete source. PDF exports of slides or redacted documents contain rasterized pages. |
+| Updates | Manual and daily startup checks, version comparison, verified download and interactive Windows setup | Windows builds are unsigned. The update check includes preview releases. |
 
-## Browser boards
+## PDF toolbox
 
-| Area | Available | Limits |
-| --- | --- | --- |
-| Canvas | Excalidraw drawing, shapes, text, arrows, freehand strokes, connectors, images, groups, frames, pan, zoom, undo, redo and a local element library | The editor is the embedded open-source Excalidraw component. External library catalogs can require network access. |
-| Planning | Colored sticky notes, one note per pasted line, brainstorm, app wireframe, kanban and retrospective templates | No Microsoft template catalog, automatic note clustering, handwriting conversion, physical ruler or AI assistant. |
-| Collaboration | Board links, cursors, comments on objects, votes, reactions, a meeting timer, live scene updates and frame presentation | One trusted workspace. Reactions and timers go to connected clients. Votes are informal. Presentation is local. Concurrent edits to the same object can conflict. There is no end-to-end encryption, offline sync, guest role or version history. |
-| Interchange | Import Excalidraw or JustRite files. Place PDF pages on a board. Export to Excalidraw, PNG, SVG or an image-based PDF. | Save the JustRite file from the library to retain comments and votes. The portable Excalidraw export contains the drawing. PDF pages on a board are images. There is no Microsoft Whiteboard file import. |
+The [tool catalog](../src/studio/catalog.json) has 78 entries including editor shortcuts, a conversion picker and a workflow builder. The app runs processing on the local machine. See [dependencies](dependencies.md) for the included and optional utilities.
 
-## Platform boundaries
+- Organize and extract pages, merge documents, split by page count or selection, rotate, crop and add page numbers.
+- Convert supported formats, extract images or text and run English OCR. Some conversions depend on local fonts, Ghostscript, LibreOffice or Pandoc.
+- Compress, repair, inspect metadata and fonts, add passwords and sign using a local PKCS #12 identity. Structural checks and signature reports do not establish trust or archival compliance.
+- Run a sequence of operations or a batch. The toolbox uses selected files or the original PDF. Export edits before processing a marked copy.
 
-The interface is English. The [Windows desktop app](windows.md) keeps boards local and replaces shared links with editable file copies. Live sharing requires the self-hosted Rust service. Some Windows conversions require optional programs. Native macOS, Linux and mobile packages, Stirling API compatibility, Microsoft Teams and OneDrive integration, SSO, enterprise provisioning, granular access control, audit dashboards, hosted AI and paid services are outside this implementation. No upstream proprietary components are included.
+## Memory and verification
 
-## Verification
+Presentation archives use file-backed ZIP access. The sidebar loads visible thumbnails on demand. Large PDFs use page metadata when available. Image data is shared between undo snapshots. The history budget is 60 steps and about 16 MiB of estimated snapshot data, retaining at least the last step. The app compresses image streams per page during PDF exports. Opening and exporting large media can still require substantial resources.
 
-The test commands in the [README](../README.md#development) cover Rust checks, PDF and conversion jobs, a signature verified with an ephemeral self-signed test identity, and browser sessions in Chromium. Browser coverage includes a two-session board edit, PDF-to-board import, board-to-PDF export, PDF search and signatures, merge, persistent annotations, redaction, page reorganization, stale revisions, trash and phone-width layouts. Passing these checks does not demonstrate complete feature parity or fidelity for all third-party documents.
+In one controlled Linux debug-build comparison, opening the same synthetic two-slide PPTX containing 128 MiB of uncompressed auxiliary media gave peak resident memory of **335 MiB in 0.3.0** and **137 MiB in 0.4.0**. Each run used a fresh profile, a 1320 × 840 window, software graphics and a nine-second sample of the app process using Linux VmHWM. Update checks were disabled. Results depend on the file, operating system, driver and workload. These figures are not Windows memory requirements.
+
+The offline suite covers document text replacement, PDF and PPTX ordering, annotation retention, editable copies, page sizing, redactions, project deletion and restoration, custom colors and update validation. The [live update test](updates.md) is separate. Verify important exports in their destination applications before sharing.

@@ -94,6 +94,7 @@ impl Toolbox {
                 let label = match t["op"].as_str().unwrap_or("") {
                     "redact" => "Redact",
                     "sign" => "Pencil",
+                    "edit" => "Edit text",
                     "image" => "Image",
                     "form" => "Text",
                     "highlight" => "Highlight",

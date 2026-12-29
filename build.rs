@@ -3,7 +3,6 @@ fn main() {
     if std::env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-gnu") {
         println!("cargo:rustc-link-arg=-lbcrypt");
     }
-    #[cfg(feature = "desktop")]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         println!("cargo:rerun-if-changed=desktop/windows.rc");
         println!("cargo:rerun-if-changed=desktop/justrite.ico");

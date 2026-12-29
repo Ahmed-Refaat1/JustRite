@@ -1,6 +1,7 @@
 //! Read OOXML parts without executing macros or resolving external relationships.
 //! On export, copy the original package and add transparent pictures above each
 //! annotated slide. This preserves the deck's text, themes, notes and transitions.
+use super::content::{self, Changes, Edits, Run};
 use super::drawing::{Renderer, esc};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -11,7 +12,7 @@ use std::{
     io::{Cursor, Read, Write},
 };
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
-type Parts = ZipArchive<Cursor<Vec<u8>>>;
+type Parts = ZipArchive<std::io::BufReader<std::fs::File>>;
 type Links = HashMap<String, String>;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PKG: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -26,7 +27,12 @@ fn part(zip: &mut Parts, path: &str) -> Result<Vec<u8>> {
         "Presentation part exceeds 64 MB"
     );
     let mut data = vec![];
-    file.read_to_end(&mut data)?;
+    let mut input = (&mut file).take(64 * 1024 * 1024);
+    input.read_to_end(&mut data)?;
+    ensure!(
+        data.len() < 64 * 1024 * 1024,
+        "Presentation part exceeds 64 MB"
+    );
     Ok(data)
 }
 fn xml(z: &mut Parts, p: &str) -> Result<String> {
@@ -196,8 +202,8 @@ pub struct Deck {
     theme: Links,
 }
 impl Deck {
-    pub fn open(bytes: Vec<u8>) -> Result<Self> {
-        let mut parts = ZipArchive::new(Cursor::new(bytes))?;
+    pub fn open(path: &std::path::Path) -> Result<Self> {
+        let mut parts = ZipArchive::new(std::io::BufReader::new(std::fs::File::open(path)?))?;
         ensure!(parts.len() <= 20000, "Too many parts in PowerPoint file");
         let presentation = "ppt/presentation.xml";
         let data = xml(&mut parts, presentation)?;
@@ -251,9 +257,25 @@ impl Deck {
         let k = 1440. / self.width.max(self.height);
         [self.width * k, self.height * k]
     }
-    pub fn render(&mut self, i: usize, renderer: &Renderer) -> Result<Vec<u8>> {
-        let path = self.slides[i].clone();
-        let data = xml(&mut self.parts, &path)?;
+    pub fn text(&mut self, i: usize) -> Result<Vec<Run>> {
+        let data = xml(
+            &mut self.parts,
+            self.slides.get(i).context("Missing slide")?,
+        )?;
+        Ok(content::slide_runs(&data, None)?.0)
+    }
+    pub fn render(
+        &mut self,
+        i: usize,
+        renderer: &Renderer,
+        changes: Option<&Changes>,
+        edge: u32,
+    ) -> Result<Vec<u8>> {
+        let path = self.slides.get(i).context("Missing slide")?.clone();
+        let mut data = xml(&mut self.parts, &path)?;
+        if changes.is_some() {
+            data = content::slide_runs(&data, changes)?.1;
+        }
         let doc = Document::parse(&data)?;
         let root = doc.root_element();
         let rel = links(&mut self.parts, &path).unwrap_or_default();
@@ -280,7 +302,8 @@ impl Deck {
         let tree = find(root, "spTree").context("Slide missing its drawing tree")?;
         self.shapes(tree, tr, layout.as_ref(), &rel, &mut out, 0)?;
         out.push_str("</svg>");
-        renderer.png(&out, (w * 1.4) as u32, (h * 1.4) as u32)
+        let k = edge as f32 / w.max(h);
+        renderer.png(&out, (w * k).round() as u32, (h * k).round() as u32)
     }
     fn shapes(
         &mut self,
@@ -443,14 +466,39 @@ impl Deck {
         }
         Ok(())
     }
-    pub fn annotate(&mut self, layers: &[(usize, Vec<u8>)]) -> Result<Vec<u8>> {
+    pub fn annotate(
+        &mut self,
+        layers: Vec<(usize, Vec<u8>)>,
+        edits: &Edits,
+        order: &[usize],
+    ) -> Result<Vec<u8>> {
         let mut replacements: HashMap<String, Vec<u8>> = HashMap::new();
         let mut types = xml(&mut self.parts, "[Content_Types].xml")?;
+        if !order.is_empty() {
+            let name = "ppt/presentation.xml";
+            let data = xml(&mut self.parts, name)?;
+            replacements.insert(
+                name.to_owned(),
+                content::slide_order(&data, order)?.into_bytes(),
+            );
+        }
+        for (&i, changes) in edits {
+            let path = self.slides.get(i).context("Slide missing")?.clone();
+            let data = xml(&mut self.parts, &path)?;
+            replacements.insert(
+                path,
+                content::slide_runs(&data, Some(changes))?.1.into_bytes(),
+            );
+        }
         let mut next_id = 1;
         for (i, png) in layers {
-            let path = self.slides[*i].clone();
+            let path = self.slides[order.get(i).copied().unwrap_or(i)].clone();
             let rp = relpath(&path);
-            let mut data = xml(&mut self.parts, &path)?;
+            let mut data = if let Some(b) = replacements.remove(&path) {
+                String::from_utf8(b)?
+            } else {
+                xml(&mut self.parts, &path)?
+            };
             let mut rel = xml(&mut self.parts, &rp)
                 .unwrap_or_else(|_| format!(r#"<Relationships xmlns="{PKG}"></Relationships>"#));
             let id = uuid::Uuid::new_v4().simple().to_string();
@@ -490,7 +538,7 @@ impl Deck {
             types.insert_str(types.rfind("</").context("Invalid content types")?,&format!(r#"<Override xmlns="http://schemas.openxmlformats.org/package/2006/content-types" PartName="/ppt/media/{media}" ContentType="image/png"/>"#));
             replacements.insert(path, data.into_bytes());
             replacements.insert(rp, rel.into_bytes());
-            replacements.insert(format!("ppt/media/{media}"), png.clone());
+            replacements.insert(format!("ppt/media/{media}"), png);
         }
         replacements.insert("[Content_Types].xml".into(), types.into_bytes());
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));

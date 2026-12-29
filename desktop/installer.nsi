@@ -6,11 +6,12 @@ SetCompressorDictSize 16
 Name "JustRite"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\JustRite"
-BrandingText "JustRite 0.3.0"
-VIProductVersion "0.3.0.0"
+InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\JustRite" "InstallLocation"
+BrandingText "JustRite 0.4.0"
+VIProductVersion "0.4.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "JustRite"
 VIAddVersionKey /LANG=1033 "FileDescription" "JustRite desktop setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.3.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.4.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "JustRite contributors"
 
 !include "MUI2.nsh"
@@ -18,8 +19,10 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "JustRite contributors"
 !define MUI_UNICON "justrite.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install JustRite"
-!define MUI_WELCOMEPAGE_TEXT "Draw diagrams and annotate PDFs and PowerPoint slides in a native Windows workspace.$\r$\n$\r$\nSetup adds JustRite to your desktop and Start menu. Files stay in your Windows profile when you update or uninstall the app.$\r$\n$\r$\nClose any running copy of JustRite before continuing."
+!define MUI_WELCOMEPAGE_TEXT "Draw diagrams, edit PDFs and present PowerPoint slides.$\r$\n$\r$\nChoose the install folder on the next screen. Setup creates desktop and Start menu shortcuts. Files stay in your Windows profile when you update or uninstall the app.$\r$\n$\r$\nClose any running copy of JustRite before continuing."
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a folder for JustRite. You can browse to another drive. Choose a location your Windows account can write to. Your projects stay in your Windows profile."
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\JustRite.exe"
 !insertmacro MUI_PAGE_FINISH
@@ -33,14 +36,13 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "JustRite contributors"
 Section "JustRite"
     SetShellVarContext current
     SetRegView 64
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\JustRite"
     SetOutPath "$INSTDIR"
     File /r "${STAGE}/*"
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     CreateShortcut "$SMPROGRAMS\JustRite.lnk" "$INSTDIR\JustRite.exe"
     CreateShortcut "$DESKTOP\JustRite.lnk" "$INSTDIR\JustRite.exe"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "JustRite"
-    WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "0.3.0"
+    WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "0.4.0"
     WriteRegStr HKCU "${UNINSTALL}" "Publisher" "JustRite"
     WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\JustRite.exe"
     WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
@@ -59,11 +61,13 @@ SectionEnd
 Section "Uninstall"
     SetShellVarContext current
     SetRegView 64
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\JustRite"
+    ReadRegStr $0 HKCU "${UNINSTALL}" "InstallLocation"
+    StrCmp $0 "$INSTDIR" 0 files
     DeleteRegKey HKCU "${UNINSTALL}"
     DeleteRegKey HKCU "${APP}"
     Delete "$SMPROGRAMS\JustRite.lnk"
     Delete "$DESKTOP\JustRite.lnk"
+    files:
     ; Remove only files in the build manifest. User documents live elsewhere.
     !include "${REMOVE_LIST}"
     Delete "$INSTDIR\Uninstall.exe"

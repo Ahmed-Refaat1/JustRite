@@ -172,16 +172,29 @@ fn image_object(d: &mut Document, img: &DynamicImage) -> ObjectId {
         if a.iter().any(|v| *v != 255) {
             let mut mask = dict.clone();
             mask.set("ColorSpace", "DeviceGray");
-            dict.set("SMask", d.add_object(Stream::new(mask, a)));
+            dict.set("SMask", compressed_image(d, mask, a));
         }
     }
-    d.add_object(Stream::new(dict, img.to_rgb8().into_raw()))
+    compressed_image(d, dict, img.to_rgb8().into_raw())
+}
+fn compressed_image(d: &mut Document, dict: Dictionary, bytes: Vec<u8>) -> ObjectId {
+    // Compress each image while it is current, before decoding the next page.
+    let mut stream = Stream::new(dict, bytes);
+    let _ = stream.compress();
+    d.add_object(stream)
 }
 pub fn images(data: &[Vec<u8>], size: &str, dimensions: &Value) -> Result<Vec<u8>> {
+    image_pages(data.iter().map(|bytes| read_image(bytes)), size, dimensions)
+}
+pub fn image_pages(
+    data: impl IntoIterator<Item = Result<DynamicImage>>,
+    size: &str,
+    dimensions: &Value,
+) -> Result<Vec<u8>> {
     let (mut d, parent) = new_doc();
     let mut kids = vec![];
-    for (idx, bytes) in data.iter().enumerate() {
-        let im = read_image(bytes)?;
+    for (idx, entry) in data.into_iter().enumerate() {
+        let im = entry?;
         let obj = image_object(&mut d, &im);
         let (iw, ih) = (im.width() as f32, im.height() as f32);
         let (w, h) = match size {
@@ -295,7 +308,14 @@ pub fn load(input: &Path) -> Result<Document> {
     Ok(d)
 }
 pub fn edit(input: &Path, action: &str, opt: &Value, overlays: &[Vec<u8>]) -> Result<Vec<u8>> {
-    let mut d = load(input)?;
+    edit_document(load(input)?, action, opt, overlays)
+}
+pub fn edit_document(
+    mut d: Document,
+    action: &str,
+    opt: &Value,
+    overlays: &[Vec<u8>],
+) -> Result<Vec<u8>> {
     let list = d.get_pages();
     let count = list.len();
     ensure!(count > 0, "The PDF has no pages.");

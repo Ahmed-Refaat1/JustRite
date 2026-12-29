@@ -1,3 +1,5 @@
+mod document;
+pub(super) use document::DocumentView;
 mod home;
 mod ink;
 use super::*;
@@ -185,7 +187,14 @@ impl Studio {
                     self.toast(ui, s, all);
                     return;
                 }
-                let side = if self.sidebar && !self.full {
+                if self.doc.show.is_some() {
+                    self.slideshow(ui, all);
+                    self.toast(ui, s, all);
+                    return;
+                }
+                let side = if self.sidebar && !self.full && !self.file.board() && !self.doc.shapes {
+                    if all.width() >= 1010. { 212. } else { 167. }
+                } else if self.sidebar && !self.full {
                     if all.width() > 1050. { 268. } else { 218. }
                 } else {
                     0.
@@ -217,12 +226,16 @@ impl Studio {
                 self.canvas(ui, s, c, &bars);
                 if !self.full {
                     self.header(ui, s, all.width());
+                    if self.home.visible || self.full {
+                        return;
+                    }
                     if side > 0. {
-                        self.library(
-                            ui,
-                            s,
-                            rect(all.left(), all.top() + 64., side, all.height() - 64.),
-                        );
+                        let r = rect(all.left(), all.top() + 64., side, all.height() - 64.);
+                        if self.file.board() {
+                            self.library(ui, s, r);
+                        } else {
+                            self.document_sidebar(ui, s, r);
+                        }
                     }
                     card(ui, rack, s);
                     let tools = [
@@ -312,13 +325,25 @@ impl Studio {
             s,
             rect(159., 14., 36., 36.),
             ic::SIDEBAR_SIMPLE,
-            "Toggle shapes",
+            if self.file.board() {
+                "Toggle shapes"
+            } else {
+                "Toggle thumbnails and shapes"
+            },
             false,
         ) {
             self.sidebar = !self.sidebar;
             self.fit = true;
         }
-        let x = w - if small { 394. } else { 560. };
+        let doc = !self.file.board();
+        let compact = w < 1080.;
+        let x = w - if doc {
+            if compact { 452. } else { 680. }
+        } else if small {
+            394.
+        } else {
+            560.
+        };
         let title = clip_name(
             &self.file.project.title,
             (((x - 215.) / 8.5).max(7.)) as usize,
@@ -373,57 +398,83 @@ impl Studio {
         ) {
             self.undo(true)
         }
-        if icon(
-            ui,
-            s,
-            rect(x + 84., 14., 36., 36.),
-            ic::PLUS,
-            "New board   Ctrl+N",
-            false,
-        ) {
-            self.load(None)
-        }
-        if small {
+        if doc {
+            let ctx = ui.ctx().clone();
             if icon(
                 ui,
                 s,
-                rect(x + 126., 14., 36., 36.),
+                rect(x + 80., 14., 36., 36.),
                 ic::FOLDER_OPEN,
                 "Open   Ctrl+O",
                 false,
             ) {
-                self.open()
+                self.open();
             }
-            if icon(
-                ui,
-                s,
-                rect(x + 166., 14., 36., 36.),
-                ic::FILE_PDF,
-                "PDF tools",
-                false,
-            ) {
-                self.show("PDF tools")
+            let edit = if compact {
+                icon(
+                    ui,
+                    s,
+                    rect(x + 120., 14., 36., 36.),
+                    ic::TEXT_AA,
+                    "Edit text   Ctrl+E",
+                    false,
+                )
+            } else {
+                button(
+                    ui,
+                    s,
+                    rect(x + 122., 14., 104., 36.),
+                    ic::TEXT_AA,
+                    "Edit text",
+                    false,
+                )
+            };
+            if edit {
+                self.edit_text();
             }
-        } else {
-            if button(
-                ui,
-                s,
-                rect(x + 126., 14., 86., 36.),
-                ic::FOLDER_OPEN,
-                "Open",
-                false,
-            ) {
-                self.open()
+            let play = if compact {
+                icon(
+                    ui,
+                    s,
+                    rect(x + 160., 14., 36., 36.),
+                    ic::PLAY,
+                    "Present   Shift+F5",
+                    false,
+                )
+            } else {
+                button(
+                    ui,
+                    s,
+                    rect(x + 235., 14., 101., 36.),
+                    ic::PLAY,
+                    "Present",
+                    false,
+                )
+            };
+            if play {
+                self.present(&ctx, false);
             }
-            if button(
-                ui,
-                s,
-                rect(x + 222., 14., 108., 36.),
-                ic::FILE_PDF,
-                "PDF tools",
-                false,
-            ) {
-                self.show("PDF tools")
+            let tools = if compact {
+                icon(
+                    ui,
+                    s,
+                    rect(x + 200., 14., 36., 36.),
+                    ic::FILE_PDF,
+                    "PDF tools",
+                    false,
+                )
+            } else {
+                button(
+                    ui,
+                    s,
+                    rect(x + 345., 14., 108., 36.),
+                    ic::FILE_PDF,
+                    "PDF tools",
+                    false,
+                )
+            };
+            if tools {
+                self.show("PDF tools");
             }
             if icon(
                 ui,
@@ -433,7 +484,71 @@ impl Studio {
                 "Home   Ctrl+W",
                 false,
             ) {
-                self.go_home()
+                self.go_home();
+            }
+        } else {
+            if icon(
+                ui,
+                s,
+                rect(x + 84., 14., 36., 36.),
+                ic::PLUS,
+                "New board   Ctrl+N",
+                false,
+            ) {
+                self.load(None)
+            }
+            if small {
+                if icon(
+                    ui,
+                    s,
+                    rect(x + 126., 14., 36., 36.),
+                    ic::FOLDER_OPEN,
+                    "Open   Ctrl+O",
+                    false,
+                ) {
+                    self.open()
+                }
+                if icon(
+                    ui,
+                    s,
+                    rect(x + 166., 14., 36., 36.),
+                    ic::FILE_PDF,
+                    "PDF tools",
+                    false,
+                ) {
+                    self.show("PDF tools")
+                }
+            } else {
+                if button(
+                    ui,
+                    s,
+                    rect(x + 126., 14., 86., 36.),
+                    ic::FOLDER_OPEN,
+                    "Open",
+                    false,
+                ) {
+                    self.open()
+                }
+                if button(
+                    ui,
+                    s,
+                    rect(x + 222., 14., 108., 36.),
+                    ic::FILE_PDF,
+                    "PDF tools",
+                    false,
+                ) {
+                    self.show("PDF tools")
+                }
+                if icon(
+                    ui,
+                    s,
+                    rect(w - 207., 14., 36., 36.),
+                    ic::HOUSE,
+                    "Home   Ctrl+W",
+                    false,
+                ) {
+                    self.go_home()
+                }
             }
         }
         if icon(
@@ -863,9 +978,25 @@ impl Studio {
         let board = self.file.board();
         let area = self.file.area(self.file.project.page);
         let doc_dark = self.dark && board;
-        if self.fit {
-            self.zoom = (((c.width() - 72.) / area.width())
-                .min((c.height() - if self.full { 45. } else { 195. }) / area.height()))
+        let presenting = self.doc.show.is_some();
+        let advance = self.doc.show.as_ref().is_some_and(|show| !show.draw);
+        if presenting && (self.fit || self.last_rect != c) {
+            self.zoom = (c.width() / area.width()).min(c.height() / area.height());
+            self.center = area.center();
+            self.fit = false;
+            self.redraw = true;
+        } else if self.fit || (!board && self.last_rect != c) {
+            self.zoom = (((c.width() - 72.) / area.width()).min(
+                (c.height()
+                    - if self.full {
+                        45.
+                    } else if !board && c.width() < 788. {
+                        266.
+                    } else {
+                        195.
+                    })
+                    / area.height(),
+            ))
             .clamp(0.08, if board { 1.75 } else { 1.5 });
             if board && self.items().is_empty() {
                 self.zoom = 1.;
@@ -881,10 +1012,10 @@ impl Studio {
         let screen_center = c.center() + vec2(0., if self.full { 0. } else { 5. });
         let cursor = ui.input(|i| i.pointer.interact_pos().or(i.pointer.hover_pos()));
         let allowed = |p: Pos2| c.contains(p) && !bars.iter().any(|b| b.expand(4.).contains(p));
-        if self.panel.is_empty() {
+        if self.panel.is_empty() && !advance {
             if let Some(p) = cursor.filter(|p| allowed(*p)) {
                 let (wheel, z) = ui.input(|i| (i.raw_scroll_delta, i.zoom_delta()));
-                if z != 1. || wheel.y != 0. {
+                if !presenting && (z != 1. || wheel.y != 0.) {
                     let scale = if z != 1. { z } else { (wheel.y * 0.0024).exp() };
                     let new_zoom = (self.zoom * scale).clamp(0.08, 8.);
                     self.center += (p - screen_center) * (self.zoom.recip() - new_zoom.recip());
@@ -1086,6 +1217,7 @@ impl Studio {
             }
         }
         if self.panel.is_empty()
+            && !advance
             && self.place.is_none()
             && matches!(self.tool.as_str(), "Pencil" | "Highlight")
             && !ui.input(|i| i.key_down(Key::Space))
@@ -1115,7 +1247,11 @@ impl Studio {
         }
         let panel = self.panel.clone();
         let mut done = false;
-        let size = if panel == "PDF tools" { 740. } else { 396. };
+        let size = match panel.as_str() {
+            "PDF tools" => 740.,
+            "Edit text" => 578.,
+            _ => 396.,
+        };
         egui::Window::new(&panel)
             .id(egui::Id::new(("dialog", &panel)))
             .default_width(size)
@@ -1151,6 +1287,7 @@ impl Studio {
         }
         ui.add_space(5.);
         match panel {
+            "Updates" => done = self.update_panel(ui),
             "Settings" => {
                 ui.label("Appearance");
                 ui.horizontal(|u| {
@@ -1167,28 +1304,37 @@ impl Studio {
                 });
                 ui.checkbox(&mut self.grid, "Dotted board background");
                 ui.separator();
-                ui.label("Keyboard shortcuts");
-                for (k, v) in [
-                    ("Ctrl + O", "Open PDF, PowerPoint or board"),
-                    ("Ctrl + N", "New board"),
-                    ("Ctrl + W", "Return to Home"),
-                    ("Ctrl + K", "Find a project"),
-                    ("Ctrl + S", "Save draft"),
-                    ("Ctrl + Shift + S", "Export a copy"),
-                    ("P / M / E", "Pencil, marker and eraser"),
-                    ("Space + drag", "Pan"),
-                    ("Double-click", "Edit a label"),
-                    ("Right-click", "Object options"),
-                    ("F11", "Focus mode"),
-                ] {
-                    ui.horizontal(|u| {
-                        u.add_sized(
-                            vec2(150., 20.),
-                            egui::Label::new(egui::RichText::new(k).strong()),
-                        );
-                        u.label(v);
-                    });
+                if ui.button("Check for updates…").clicked() {
+                    self.show("Updates");
                 }
+                ui.label("Keyboard shortcuts");
+                egui::ScrollArea::vertical()
+                    .max_height((ui.ctx().screen_rect().height() - 365.).clamp(120., 420.))
+                    .show(ui, |ui| {
+                        for (k, v) in [
+                            ("Ctrl + O", "Open PDF, PowerPoint or board"),
+                            ("Ctrl + N", "New board"),
+                            ("Ctrl + W", "Return to Home"),
+                            ("Ctrl + K", "Find a project"),
+                            ("Ctrl + S", "Save draft"),
+                            ("Ctrl + Shift + S", "Export a copy"),
+                            ("P / M / E", "Pencil, marker and eraser"),
+                            ("Space + drag", "Pan"),
+                            ("Double-click", "Edit a label"),
+                            ("Right-click", "Object options"),
+                            ("Ctrl + E", "Edit existing text"),
+                            ("F5 / Shift + F5", "Present from start / here"),
+                            ("F11 / Esc", "Full screen / return"),
+                        ] {
+                            ui.horizontal(|u| {
+                                u.add_sized(
+                                    vec2(150., 20.),
+                                    egui::Label::new(egui::RichText::new(k).strong()),
+                                );
+                                u.label(v);
+                            });
+                        }
+                    });
                 ui.separator();
                 ui.label(format!(
                     "JustRite {}  ·  Native Rust",
@@ -1211,6 +1357,9 @@ impl Studio {
                         }
                     }
                 });
+            }
+            "Edit text" => {
+                done = self.text_panel(ui);
             }
             "Custom color" => {
                 done = self.color_panel(ui);
@@ -1275,11 +1424,8 @@ impl Studio {
                     ui.label("Choose a format and save a separate copy.");
                 }
                 let formats = match self.file.project.kind.as_str() {
-                    "pptx" => vec![
-                        ("pptx", "PowerPoint with annotations"),
-                        ("pdf", "PDF of annotated slides"),
-                    ],
-                    "pdf" => vec![("pdf", "Annotated PDF")],
+                    "pptx" => vec![("pptx", "Edited PowerPoint"), ("pdf", "PDF of slides")],
+                    "pdf" => vec![("pdf", "Edited PDF")],
                     _ => vec![
                         ("png", "PNG image"),
                         ("svg", "SVG drawing"),
@@ -1301,7 +1447,7 @@ impl Studio {
                     }
                 }
                 if self.file.project.kind == "pptx" {
-                    ui.label("Slide preview is approximate. The PowerPoint copy keeps the original deck and places one transparent image over each marked slide.");
+                    ui.label("Text and slide order stay editable in PowerPoint. Ink is added as a transparent picture. Review complex layouts in PowerPoint.");
                 }
             }
             "Comments" => {
@@ -1331,6 +1477,8 @@ impl Studio {
                     }
                     if self.file.project.kind != "pdf" {
                         self.notify("Open a PDF to use this tool");
+                    } else if t == "Edit text" {
+                        self.edit_text();
                     } else if t == "Organize" || t == "Redact" {
                         self.show(&t)
                     } else {
