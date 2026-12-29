@@ -199,26 +199,44 @@ impl Item {
         self.a = r.min;
         self.b = r.max;
     }
+    fn caption_height(&self) -> f32 {
+        if !self.label.is_empty() && self.outside() {
+            33. + 12. * self.label.lines().count().saturating_sub(1) as f32
+        } else {
+            0.
+        }
+    }
     pub fn endpoints(&self, items: &[Self]) -> (Pos2, Pos2) {
         let get = |id| {
-            items
-                .iter()
-                .find(|i| id != 0 && i.id == id && !i.line())
-                .map(|i| i.rect())
+            if id == 0 {
+                return None;
+            }
+            items.iter().find(|i| i.id == id && !i.line())
         };
         let (a, b) = (get(self.from), get(self.to));
-        let edge = |r: Rect, p: Pos2| {
+        let edge = |node: &Item, p: Pos2| {
+            let r = node.rect();
             let c = r.center();
             let d = p - c;
-            let k = (d.x.abs() / r.width().max(1.))
-                .max(d.y.abs() / r.height().max(1.))
+            // The caption sits below the silhouette. Keep vertical links out
+            // of its text without shifting horizontal links off the centre.
+            let height = r.height() * 0.5 + if d.y > 0. { node.caption_height() } else { 0. };
+            let k = (d.x.abs() / (r.width() * 0.5).max(0.5))
+                .max(d.y.abs() / height.max(0.5))
                 .max(0.0001);
-            c + d * (0.5 / k) + d.normalized() * 5.
+            c + d / k + d.normalized() * 5.
         };
+        let start = a.map_or(self.a, |i| i.rect().center());
+        let end = b.map_or(self.b, |i| i.rect().center());
+        let bend = pos2(end.x, start.y);
+        let elbow = self.kind == "Elbow"
+            && (end.x - start.x).abs() > a.map_or(1., |i| i.rect().width() * 0.5 + 5.)
+            && (end.y - start.y).abs()
+                > b.map_or(1., |i| i.rect().height() * 0.5 + 5. + i.caption_height());
         (
-            a.map(|r| edge(r, b.map(|r| r.center()).unwrap_or(self.b)))
+            a.map(|node| edge(node, if elbow { bend } else { end }))
                 .unwrap_or(self.a),
-            b.map(|r| edge(r, a.map(|r| r.center()).unwrap_or(self.a)))
+            b.map(|node| edge(node, if elbow { bend } else { start }))
                 .unwrap_or(self.b),
         )
     }
@@ -228,9 +246,7 @@ impl Item {
             return Rect::from_two_pos(a, b);
         }
         let mut r = self.rect();
-        if self.outside() && !self.label.is_empty() {
-            r.max.y += 33.;
-        }
+        r.max.y += self.caption_height();
         r
     }
     pub fn hit(&self, p: Pos2, tol: f32, items: &[Self]) -> bool {

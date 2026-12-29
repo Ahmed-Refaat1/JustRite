@@ -27,6 +27,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     env:
+      JUSTRITE_TEST_WINDOW: "1"
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
@@ -49,7 +50,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y qpdf poppler-utils libwayland-dev libxkbcommon-dev libx11-dev
+          sudo apt-get install -y qpdf poppler-utils libwayland-dev libxkbcommon-dev libx11-dev xvfb xauth libgl1-mesa-dri
       - name: Install Mac test tools and both Rust targets
         if: runner.os == 'macOS'
         run: |
@@ -63,7 +64,12 @@ jobs:
             cargo test --locked --release --workspace
           fi
       - name: Build and verify the archive
-        run: make ${{ matrix.build }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1440x920x24" make linux
+          else
+            make macos-universal
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.build }}

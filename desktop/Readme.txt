@@ -15,6 +15,7 @@ the local draft. Original documents and separate exports stay in place.
 
 Ctrl+N starts a blank board. Find a shape by name, drag it onto the board,
 then double-click to label it. Draw arrows between shapes to attach them.
+Drop a shape on an arrow to split it. Hold Alt to place without connecting.
 Right-click a connector for UML and database relationship styles.
 
 P selects the pencil, M the highlighter, E the eraser, V the selection tool,

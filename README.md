@@ -1,20 +1,36 @@
 # JustRite
 
-JustRite is a desktop app for Windows 10 and 11 x64. Draw a system diagram, edit a PDF, or present a PowerPoint deck and write on the slides while you talk. The editor, presentation controls, updater and packaging tool are written in Rust. JustRite runs without a web server or a browser.
+JustRite is a desktop app for Windows, Linux and macOS. Draw a system diagram, edit a PDF, or present a PowerPoint deck and write on the slides while you talk. The editor, presentation controls, updater and packaging tool are written in Rust. JustRite runs without a web server or a browser.
 
-**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.4.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.4.0)
+## Download JustRite 0.5.0
+
+| Platform | Download | Start |
+| --- | --- | --- |
+| Windows 10 and 11 x64 | [Installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.5.0/JustRite-Setup-x64.exe) · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.5.0/JustRite-Portable-x64.zip) | Choose a writable install folder or extract the ZIP and run JustRite.exe. |
+| Linux x86-64, glibc 2.35+ | [Portable archive](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/portable-v0.5.0/JustRite-Linux-x86_64.tar.gz) | Extract it and run JustRite in the folder. |
+| macOS, Apple silicon and Intel | [Universal app](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/portable-v0.5.0/JustRite-macOS-universal.zip) | Extract the ZIP and move JustRite.app to Applications or another folder. |
+
+[Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/portable-v0.5.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.5.0) · [Linux and macOS guide](docs/portable.md) · [Windows guide](docs/windows.md)
 
 ![JustRite PowerPoint editor with slide thumbnails, editing tools and a Present button](docs/slides.png)
 
-## Install or update
+## Insert a shape into an arrow
 
-Close any running copies before setup. Choose a writable folder on your preferred drive, then select **Install**. To run the portable version, extract the entire ZIP and launch **JustRite.exe**. Both versions keep projects in your Windows profile.
+Drag a symbol from the library or move an existing symbol onto an arrow. When the connector lights up, release to split it. Both sections follow the shape when you move it. Drop onto an unconnected end to attach just that end. Hold Alt (Option on Mac) to skip the connection. Undo restores the previous diagram in one step.
 
-Choose **Updates** on Home to check GitHub, download a newer version and verify its SHA-256 checksum. Choose **Install update and close JustRite** to save the current draft and launch setup. You can turn off daily startup checks in the same panel. Versions before 0.4.0 need one manual upgrade.
+[Download a sample board](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/main/docs/Request-routing.justrite) and drag **Cache** onto the Client → API server arrow. [See how it looks after moving the connected shapes](docs/diagram-linux.png).
 
-Version 0.4.0 is an unsigned preview. Windows may show an unknown publisher warning. Windows builds have been tested under Wine on Linux. Physical Windows hardware and pressure-sensitive pen input still need testing.
+![Linux whiteboard highlighting an arrow as a Cache symbol is dragged over it](docs/insert-linux.png)
+
+## Updates and project files
+
+Choose **Updates** on Home to check GitHub and verify a newer download. The Windows installer remembers the chosen location. On Linux and macOS save the verified archive, close JustRite and extract the new copy. Daily checks are optional. Drafts live in your profile. Use **Save as** and choose an editable `.justrite` file to move a project to another computer.
+
+These are preview builds. Windows may report an unknown publisher. The Mac app has an ad hoc signature and is not Apple notarized. Check the download against the published SHA-256 list.
 
 ## Edit and present
+
+Use Command for Ctrl shortcuts on a Mac.
 
 1. Choose **Edit PDF** or **Edit slides** on Home. Click a thumbnail to jump, or use the arrows under the thumbnails to move the current page or slide.
 2. Click **Edit text** or press **Ctrl+E**. Change an existing text section and choose **Apply changes**. The **T** tool adds new labels. The rainbow swatch lets you use any HEX or RGB color.
@@ -30,17 +46,19 @@ PowerPoint exports retain native text and slide order, with ink added as a trans
 - Sketch on a zoomable whiteboard with a pressure-aware pencil, highlighter, sticky notes, images and text.
 - Search 100 diagram symbols and connect them with arrows, UML or entity relationships. Start with a [template](docs/home-dark.png) or a [blank board](docs/windows.md#draw-a-diagram).
 - Star favorites, search with **Ctrl+K**, and move drafts to Trash for recovery or permanent deletion. JustRite follows your system appearance unless you select Light or Dark.
-- Use the PDF toolbox for page organization, conversions, OCR and document processing. The package includes qpdf, Poppler and English Tesseract OCR. Optional converters are listed in the [Windows guide](docs/windows.md#pdf-tools).
+- Use the PDF toolbox for page organization, conversions, OCR and document processing. Windows bundles qpdf, Poppler and English Tesseract OCR. On Mac and Linux a built-in Rust PDF renderer works without these optional programs. Optional converters are listed in the [Windows guide](docs/windows.md#pdf-tools).
 
 ## Development
 
-Use a current stable Rust toolchain. Install the platform's graphics libraries, a C compiler, OpenSSL development files, qpdf and Poppler utilities for Linux development and tests.
+Use a current stable Rust toolchain. Install the platform's graphics libraries, a C compiler, Perl, Make, qpdf and Poppler utilities for Linux development and tests.
 
 ```sh
 cargo run --locked
 make check
 make integration
-make windows
+make linux
 ```
+
+For the other packages use `make macos-universal` on a Mac or `make windows` on Linux with the Windows cross-compiler.
 
 [Windows build instructions](docs/windows.md#build-an-installer-on-linux) · [Release and update format](docs/updates.md) · [Components and licenses](docs/dependencies.md)

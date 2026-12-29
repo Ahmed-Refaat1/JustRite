@@ -6,11 +6,29 @@ const APP: &str = "JustRite";
 
 fn resources(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir)?;
+    let notes = fs::read_to_string("docs/dependencies.md")?
+        .replace(
+            "](../",
+            &format!("](https://github.com/Ahmed-Refaat1/JustRite/blob/v{VERSION}/"),
+        )
+        .replace(
+            "](windows.md)",
+            &format!(
+                "](https://github.com/Ahmed-Refaat1/JustRite/blob/v{VERSION}/docs/windows.md)"
+            ),
+        );
+    fs::write(dir.join("dependencies.md"), notes)?;
+    let triple = if cfg!(target_os = "macos") {
+        "aarch64-apple-darwin".to_string()
+    } else {
+        format!("{}-unknown-linux-gnu", env::consts::ARCH)
+    };
+    super::library_notices(dir, &triple)?;
     for name in [
         "desktop/fonts/Inter-LICENSE.txt",
         "desktop/fonts/Caveat-LICENSE.txt",
-        "docs/dependencies.md",
         "docs/portable.md",
+        "docs/Request-routing.justrite",
     ] {
         fs::copy(name, dir.join(Path::new(name).file_name().unwrap()))?;
     }
@@ -107,6 +125,43 @@ fn linux(src: &Path, root: &Path, archive: &Path) -> Result<()> {
     Ok(())
 }
 
+// Exercise the native event loop and the slide canvas after unpacking.
+// Local headless builds can skip this by leaving JUSTRITE_TEST_WINDOW unset.
+fn test_window(bin: &Path, root: &Path, check: &Path) -> Result<()> {
+    use std::{thread, time::Duration};
+    let data = check.join("Isolated test library");
+    fs::create_dir(&data)?;
+    fs::write(data.join("no-startup-check"), "")?;
+    let mut child = Command::new(bin)
+        .current_dir(check)
+        .env("JUSTRITE_DATA", &data)
+        .arg(root.join("tests/fixtures/annotation.pptx"))
+        .spawn()?;
+    let result = (|| -> Result<()> {
+        for _ in 0..180 {
+            thread::sleep(Duration::from_millis(250));
+            ensure!(
+                child.try_wait()?.is_none(),
+                "The native window exited during startup"
+            );
+            if super::files(&data)?.iter().any(|dir| {
+                dir.join("render-0.png")
+                    .metadata()
+                    .is_ok_and(|m| m.len() > 1024)
+            }) {
+                println!("Native window rendered the first PowerPoint slide.");
+                return Ok(());
+            }
+        }
+        anyhow::bail!("The native window did not render the presentation in 45 seconds")
+    })();
+    if child.try_wait()?.is_none() {
+        child.kill()?;
+    }
+    child.wait()?;
+    result
+}
+
 pub(super) fn package(root: &Path, platform: &str) -> Result<()> {
     let target = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -141,9 +196,15 @@ pub(super) fn package(root: &Path, platform: &str) -> Result<()> {
             .arg(check.join("JustRite.app")))?;
         check.join("JustRite.app/Contents/MacOS/JustRite")
     };
-    let report = run(Command::new(&bin).current_dir(&check).arg("--self-test"))
-        .context("The extracted app failed its document checks")?;
+    let report = run(Command::new(&bin)
+        .current_dir(&check)
+        .env("JUSTRITE_BUILTIN_PDF", "1")
+        .arg("--self-test"))
+    .context("The extracted app failed the built-in PDF and presentation checks")?;
     println!("{}", String::from_utf8_lossy(&report));
+    if env::var_os("JUSTRITE_TEST_WINDOW").is_some() {
+        test_window(&bin, root, &check)?;
+    }
     let dest = out.join(filename);
     fs::rename(file, &dest)?;
     println!("{}  {}", digest(&dest)?, dest.display());

@@ -25,7 +25,7 @@ pub(super) fn target(items: &[Item], id: u64, rect: Rect, zoom: f32) -> Option<T
     let p = rect.center();
     let tolerance = (rect.width().min(rect.height()) * 0.4).clamp(10. / zoom, 34. / zoom);
     let mut best = None;
-    let mut distance = tolerance;
+    let mut distance = f32::INFINITY;
     for (index, line) in items.iter().enumerate().rev() {
         if !line.line() || (id != 0 && (line.from == id || line.to == id)) {
             continue;
@@ -42,19 +42,24 @@ pub(super) fn target(items: &[Item], id: u64, rect: Rect, zoom: f32) -> Option<T
         } else {
             nearest(p, a, b)
         };
+        let loose = |end: Pos2| p.distance(end) * zoom < 14. || rect.contains(end);
+        let at_start = line.from == 0 && loose(a);
+        let at_end = line.to == 0 && loose(b);
+        let (join, point) = if at_start && !at_end {
+            (Join::Start, a)
+        } else if at_end && !at_start {
+            (Join::End, b)
+        } else if point.distance(a).min(point.distance(b)) * zoom > 8.
+            && point.distance(p) < tolerance
+        {
+            (Join::Split, point)
+        } else {
+            continue;
+        };
         let d = point.distance(p);
         if d >= distance {
             continue;
         }
-        let join = if line.from == 0 && p.distance(a) * zoom < 14. {
-            Join::Start
-        } else if line.to == 0 && p.distance(b) * zoom < 14. {
-            Join::End
-        } else if point.distance(a).min(point.distance(b)) * zoom > 8. {
-            Join::Split
-        } else {
-            continue;
-        };
         distance = d;
         best = Some(Target {
             line: index,
@@ -118,6 +123,64 @@ mod tests {
     }
 
     #[test]
+    fn drop_is_one_undoable_edit_for_new_and_existing_shapes() -> anyhow::Result<()> {
+        use super::super::Studio;
+        let tmp = tempfile::tempdir()?;
+        std::fs::write(tmp.path().join("no-startup-check"), "")?;
+        let mut app = Studio::with_root(&egui::Context::default(), None, tmp.path().to_owned())?;
+        let arrow = Item::new(1, "Arrow", Pos2::ZERO, pos2(420., 0.), 0);
+        app.items_mut().push(arrow.clone());
+        app.choose("Server");
+        app.pointer_down(pos2(210., 0.), false);
+        app.end(true);
+        assert_eq!(app.items().len(), 3);
+        assert_eq!((app.items()[0].to, app.items()[2].from), (2, 2));
+        app.undo(false);
+        assert_eq!(app.items().len(), 1);
+        assert_eq!(app.items()[0].to, 0);
+        app.undo(true);
+        assert_eq!(app.items().len(), 3);
+        app.undo(false);
+
+        app.choose("Database");
+        app.pointer_down(pos2(190., 120.), false);
+        app.end(true);
+        app.pointer_down(pos2(190., 120.), false);
+        app.pointer_move(pos2(190., 0.), vec2(0., -120.), false);
+        assert!(app.drop_target().is_some());
+        app.end(true);
+        assert_eq!(app.items().len(), 3);
+        app.undo(false);
+        assert_eq!(app.items().len(), 2);
+        assert_eq!(app.items()[1].rect().center().y, 120.);
+        app.pointer_down(pos2(190., 120.), false);
+        app.pointer_move(pos2(190., 0.), vec2(0., -120.), false);
+        app.end(false);
+        assert_eq!(app.items().len(), 2);
+        assert_eq!(app.items()[0].to, 0);
+        app.pointer_down(pos2(190., 0.), false);
+        app.end(true); // Selecting in place must not count as a drop.
+        assert_eq!(app.items().len(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn vertical_joins_clear_captions_and_horizontal_links_stay_centered() {
+        let mut server = item(1, "Server", 0., 0.);
+        server.label = "API".into();
+        let mut arrow = item(2, "Arrow", 0., 0.);
+        arrow.from = 1;
+        arrow.b = pos2(0., 250.);
+        let items = [server];
+        assert!(arrow.endpoints(&items).0.y > items[0].visible_rect(&items).bottom());
+        arrow.b = pos2(250., 0.);
+        assert_eq!(arrow.endpoints(&items).0.y, 0.);
+        arrow.kind = "Elbow".into();
+        arrow.b = pos2(250., 125.);
+        assert_eq!(arrow.endpoints(&items).0.y, 0.);
+    }
+
+    #[test]
     fn insert_keeps_bindings_style_and_one_label_after_reopen() {
         for kind in super::super::drawing::CONNECTORS {
             let mut line = item(4, kind, 0., 0.);
@@ -167,6 +230,7 @@ mod tests {
         assert_eq!(pick(300., 120.).unwrap().join, Join::Split);
         assert_eq!(pick(120., 9.).unwrap().line, 1);
         assert_eq!(pick(1., 0.).unwrap().join, Join::Start);
+        assert_eq!(pick(319., 246.).unwrap().join, Join::End);
         let end = pick(300., 240.).unwrap();
         assert_eq!(end.join, Join::End);
         end.connect(&mut scene, 2, false, 1., 4);

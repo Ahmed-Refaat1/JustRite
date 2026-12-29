@@ -119,7 +119,8 @@ fn texture(ctx: &Context, name: &str, bytes: &[u8]) -> Result<TextureHandle> {
 pub fn data_dir() -> PathBuf {
     use std::env;
     if let Some(path) = env::var_os("JUSTRITE_DATA").filter(|s| !s.is_empty()) {
-        return PathBuf::from(path);
+        let path = PathBuf::from(path);
+        return std::path::absolute(&path).unwrap_or(path);
     }
     let home = || env::home_dir().unwrap_or_default();
     #[cfg(target_os = "macos")]
@@ -137,6 +138,9 @@ pub fn data_dir() -> PathBuf {
 }
 impl Studio {
     pub fn new(ctx: &Context, path: Option<PathBuf>) -> Result<Self> {
+        Self::with_root(ctx, path, data_dir())
+    }
+    fn with_root(ctx: &Context, path: Option<PathBuf>, root: PathBuf) -> Result<Self> {
         let mut fonts = egui::FontDefinitions::default();
         fonts.font_data.insert(
             "Inter".into(),
@@ -160,7 +164,6 @@ impl Studio {
         egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
         ctx.set_fonts(fonts);
         view::set_styles(ctx);
-        let root = data_dir();
         fs::create_dir_all(&root)?;
         let theme = match fs::read_to_string(root.join("theme")).as_deref() {
             Ok("dark") => ThemePreference::Dark,

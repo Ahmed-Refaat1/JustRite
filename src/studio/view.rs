@@ -1246,7 +1246,7 @@ impl Studio {
             && !ui.input(|i| i.modifiers.alt)
             && self.panel.is_empty()
         {
-            let hit = if let Some(idx) = self.place.filter(|&i| LIBRARY[i].name != "Frame") {
+            let hit = if self.place.is_some_and(|i| LIBRARY[i].name != "Frame") {
                 let pos = self.center + (p - screen_center) / self.zoom;
                 connect::target(
                     self.items(),
@@ -1261,7 +1261,7 @@ impl Studio {
                 let arrow = &self.items()[target.line];
                 let (a, b) = arrow.endpoints(self.items());
                 let (a, b) = (screen(a), screen(b));
-                let glow = Stroke::new(5., s.accent.gamma_multiply(0.6));
+                let glow = Stroke::new(5_f32, s.accent.gamma_multiply(0.6));
                 let paint = painter.with_clip_rect(clip);
                 if arrow.kind == "Elbow" {
                     let bend = pos2(b.x, a.y);
@@ -1270,7 +1270,12 @@ impl Studio {
                 } else {
                     paint.line_segment([a, b], glow);
                 }
-                paint.circle(screen(target.point), 6., s.sheet, Stroke::new(2., s.accent));
+                paint.circle(
+                    screen(target.point),
+                    6.,
+                    s.sheet,
+                    Stroke::new(2_f32, s.accent),
+                );
                 let tip = if target.join == connect::Join::Split {
                     "Insert on connector"
                 } else {
@@ -1278,7 +1283,7 @@ impl Studio {
                 };
                 let badge =
                     Rect::from_center_size(screen(target.point) - vec2(0., 65.), vec2(144., 26.));
-                paint.rect_filled(badge, 7., s.accent);
+                paint.rect_filled(badge, 7., s.solid);
                 paint.text(
                     badge.center(),
                     Align2::CENTER_CENTER,
@@ -1290,7 +1295,15 @@ impl Studio {
         }
         if let (Some(idx), Some(p)) = (self.place, cursor) {
             if let Some(tex) = self.palette.get(&idx) {
-                picture(ui, tex, Rect::from_center_size(p, vec2(100., 66.)));
+                let preview = Rect::from_center_size(p, vec2(94., 63.));
+                ui.painter().rect(
+                    preview.expand(3.),
+                    10.,
+                    s.sheet,
+                    Stroke::new(1.5_f32, s.accent),
+                    StrokeKind::Outside,
+                );
+                picture(ui, tex, preview);
             }
             ctx.set_cursor_icon(CursorIcon::Grabbing);
         }

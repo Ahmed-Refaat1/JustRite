@@ -461,7 +461,8 @@ pub fn render_pdf(
         source.to_owned()
     };
     #[cfg(unix)]
-    if tools::executable("pdftoppm").is_none() {
+    if std::env::var_os("JUSTRITE_BUILTIN_PDF").is_some() || tools::executable("pdftoppm").is_none()
+    {
         return portable_pdf(&path, index, edge);
     }
     let n = (index + 1).to_string();
@@ -529,7 +530,9 @@ fn portable_renderer_needs_no_external_process() -> Result<()> {
 // For large PDFs let Poppler inspect just the page tree. This avoids loading
 // image streams for the entire document merely to open the first page.
 fn pdf_sizes(path: &Path) -> Result<Vec<[f32; 2]>> {
-    if path.metadata()?.len() >= 4 * 1024 * 1024 {
+    if path.metadata()?.len() >= 4 * 1024 * 1024
+        && (!cfg!(unix) || std::env::var_os("JUSTRITE_BUILTIN_PDF").is_none())
+    {
         let work = tempfile::tempdir()?;
         if let Ok(log) = tools::run(
             work.path(),

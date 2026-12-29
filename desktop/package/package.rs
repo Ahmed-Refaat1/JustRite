@@ -149,6 +149,9 @@ qpdf https://github.com/qpdf/qpdf/tree/v12.4.4\n"
     for name in ["Caveat-LICENSE.txt", "Inter-LICENSE.txt"] {
         fs::copy(Path::new("desktop/fonts").join(name), dest.join(name))?;
     }
+    library_notices(dest, TARGET)
+}
+fn library_notices(dest: &Path, target: &str) -> Result<()> {
     let json = run(Command::new("cargo").args([
         "metadata",
         "--locked",
@@ -156,7 +159,7 @@ qpdf https://github.com/qpdf/qpdf/tree/v12.4.4\n"
         "--format-version",
         "1",
         "--filter-platform",
-        TARGET,
+        target,
     ]))?;
     let meta: serde_json::Value = serde_json::from_slice(&json)?;
     let mut out = BufWriter::new(File::create(dest.join("Libraries.txt"))?);
@@ -193,6 +196,17 @@ qpdf https://github.com/qpdf/qpdf/tree/v12.4.4\n"
                     .any(|prefix| lower.starts_with(prefix))
             {
                 writeln!(out, "{}", String::from_utf8_lossy(&fs::read(entry)?))?;
+            }
+        }
+        if name.starts_with("hayro-") {
+            for file in [
+                "assets/LICENSE.txt",
+                "assets/LICENSE_FOXIT",
+                "assets/CGATS_LICENSE.txt",
+            ] {
+                if root.join(file).is_file() {
+                    writeln!(out, "{}", fs::read_to_string(root.join(file))?)?;
+                }
             }
         }
         if name == "openssl-src" {

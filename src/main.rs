@@ -15,13 +15,22 @@ fn main() {
             Ok(v) => v.clone(),
             Err(e) => format!("Update check failed. {e:#}"),
         };
+        #[cfg(windows)]
         let _ = std::fs::write(std::env::temp_dir().join("JustRite-update-check.txt"), &msg);
         println!("{msg}");
         std::process::exit(if result.is_ok() { 0 } else { 1 })
     }
     if file.as_deref() == Some(std::path::Path::new("--self-test")) {
         let res = studio::diagnostics();
-        let msg=match &res{Ok(())=>"PASS - Trash and restore, custom ink, board symbols, PDF and PPTX text edits, reordering, annotations, editable drafts, qpdf and Poppler".to_owned(),Err(e)=>format!("FAIL - {e:#}")};
+        let msg = match &res {
+            Ok(()) => concat!(
+                "PASS - Trash and restore, custom ink, board symbols, PDF and PPTX ",
+                "text edits, reordering, annotations and editable drafts"
+            )
+            .to_owned(),
+            Err(e) => format!("FAIL - {e:#}"),
+        };
+        #[cfg(windows)]
         let _ = std::fs::write(std::env::temp_dir().join("JustRite-diagnostics.txt"), &msg);
         println!("{msg}");
         std::process::exit(if res.is_ok() { 0 } else { 1 })

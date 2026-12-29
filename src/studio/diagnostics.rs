@@ -22,6 +22,19 @@ fn pencil() -> Item {
     ink
 }
 
+fn check_page(root: &std::path::Path, name: &str, page: u32) -> Result<String> {
+    let builtin = cfg!(unix) && std::env::var_os("JUSTRITE_BUILTIN_PDF").is_some();
+    if cfg!(windows) || (!builtin && tools::executable("qpdf").is_some()) {
+        tools::run(root, "qpdf", &["--check", name])?;
+    }
+    if cfg!(windows) || (!builtin && tools::executable("pdftotext").is_some()) {
+        let n = page.to_string();
+        tools::run(root, "pdftotext", &["-f", &n, "-l", &n, name, "-"])
+    } else {
+        Ok(pdf::load(&root.join(name))?.extract_text(&[page])?)
+    }
+}
+
 pub fn diagnostics() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path();
@@ -120,10 +133,8 @@ pub fn diagnostics() -> Result<()> {
     );
     let result = root.join("marked.pdf");
     fs::write(&result, loaded.export("pdf", &r)?)?;
-    tools::run(root, "qpdf", &["--check", "marked.pdf"])?;
-    tools::run(root, "pdftotext", &["marked.pdf", "words.txt"])?;
     ensure!(
-        fs::read_to_string(root.join("words.txt"))?.contains("Quarterly"),
+        check_page(root, "marked.pdf", 1)?.contains("Quarterly"),
         "Original PDF text missing"
     );
     let mut copy = File::open(root, &result)?;
@@ -145,12 +156,7 @@ pub fn diagnostics() -> Result<()> {
     );
     let changed = root.join("revised.pdf");
     fs::write(&changed, revised.export("pdf", &r)?)?;
-    tools::run(root, "qpdf", &["--check", "revised.pdf"])?;
-    let text = tools::run(
-        root,
-        "pdftotext",
-        &["-f", "2", "-l", "2", "revised.pdf", "-"],
-    )?;
+    let text = check_page(root, "revised.pdf", 2)?;
     ensure!(
         text.contains("Annual Review") && !text.contains("Quarterly Report"),
         "PDF text edit or order lost"

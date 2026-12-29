@@ -184,7 +184,7 @@ fn bundle(dir: &Path, stem: &str, prefix: &str, ext: &str) -> Result<Output> {
     archive(stem, files)
 }
 #[cfg(windows)]
-fn executable(program: &str) -> Option<PathBuf> {
+pub(crate) fn executable(program: &str) -> Option<PathBuf> {
     use std::env;
     let root = env::current_exe().ok()?.parent()?.join("tools");
     let filename = format!("{program}.exe");

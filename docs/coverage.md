@@ -1,17 +1,17 @@
 # Desktop feature coverage
 
-JustRite 0.4.0 is a local Windows x64 application written in Rust. See the [Windows guide](windows.md) for the controls, installation and optional converters.
+JustRite 0.5.0 is a local desktop app written in Rust. See the [Windows guide](windows.md) and [portable guide](portable.md) for the controls, installation and optional converters.
 
 | Area | Supported | Limitations |
 | --- | --- | --- |
 | Projects | Previews, search, filters, favorites, sorting, templates, Trash and restore | Local drafts in the Windows profile. No shared sessions or cloud sync. |
-| Whiteboards | 100 searchable symbols, nine connector styles, freehand pencil, highlighting, text, notes, shapes and images | Stylus pressure depends on device support. Basic Excalidraw imports can lose styling and attachments. |
+| Whiteboards | 100 searchable symbols, nine connector styles, automatic arrow splitting and endpoint attachment, freehand pencil, highlighting, text, notes, shapes and images | Stylus pressure depends on device support. Basic Excalidraw imports can lose styling and attachments. |
 | Document editing | Edit existing text, reorder slides and pages, add ink, shapes, labels and images, undo changes on the current page | Changes use the original text positions and styles. Check for overflow. Undo history resets on page changes. |
 | PDF | Edit supported text operators, keep searchable text, annotate, export copies and rasterize redactions | A scan may require OCR. Some font encodings, missing glyphs, inline images and text inside embedded forms cannot be edited directly. Editing a signed PDF can invalidate the signature. |
 | PowerPoint | Read PPTX, edit text runs and table text, reorder slides, export native text and slide order with transparent ink images | The preview approximates fonts, cropping, layouts, charts and SmartArt. Animations, audio, video, native PowerPoint ink and full Office authoring are outside this version. |
 | Presentations | Full-screen PDF and PPTX, thumbnail navigation in the editor, shortcuts, automatic hiding of controls and live ink | One display. PowerPoint presenter notes are not shown. |
 | Save and export | Autosave, editable JustRite copies, PDF and PPTX copies, PNG and SVG board exports | A JustRite file retains its complete source. PDF exports of slides or redacted documents contain rasterized pages. |
-| Updates | Manual and daily startup checks, version comparison, verified download and interactive Windows setup | Windows builds are unsigned. The update check includes preview releases. |
+| Updates | Manual and daily startup checks, version comparison, verified platform-specific downloads, portable archives and interactive Windows setup | Windows builds are unsigned and Mac builds are ad hoc signed. The update check includes preview releases. |
 
 ## PDF toolbox
 
