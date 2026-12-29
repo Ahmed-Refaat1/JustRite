@@ -1,30 +1,40 @@
-JustRite for Windows 10 and 11 (x64)
+JustRite 0.2.0 for Windows 10 and 11 (x64)
 
-Run JustRite.exe from the extracted folder or use the Start menu shortcut
-after installation. Keep the program's folders and DLL next to the executable.
-Microsoft Edge WebView2 Evergreen Runtime is required. If it is missing,
-download it from https://developer.microsoft.com/microsoft-edge/webview2/
+Use the Start menu shortcut after installation, or extract the whole portable
+ZIP and launch JustRite.exe. Keep the tools folder with the executable. The
+native Rust interface uses OpenGL. Update your graphics driver if needed.
 
-Press Ctrl + O to open PDFs and boards. You can also drop them on Home.
-Press Ctrl + N to draw on a new board. Boards save automatically. A .justrite
-copy retains comments and votes. Export an .excalidraw copy for the drawing.
-Use Save in the PDF editor to update your local workspace copy. Save as lets
-you choose a destination for a separate file. Review results before replacing
-any important originals.
+The app follows Windows appearance. Use Settings to choose Light or Dark.
+Click the JustRite logo for recent drafts and templates. Ctrl+N starts a
+blank board. Find a shape by name, drag it onto the board, then double-click
+to add a label. Draw arrows from one shape to another to attach them.
+Right-click a connector for UML and database relationship styles.
 
-Both builds store data under %LOCALAPPDATA%\JustRite. To back up your work,
-close the app and copy the Workspace folder. Uninstalling keeps this data.
-Only open trusted files. The desktop workspace does not share a link over the
-network. To collaborate live, use the separately configured server edition.
+P selects the pencil, M the highlighter, E the eraser, V the selection tool,
+T text and S sticky notes. Hold Space and drag to pan. Scroll to zoom.
+Use Ctrl+0 to fit the page. F11 toggles focus mode.
 
-Includes qpdf, Poppler tools, Tesseract English OCR and orientation data.
-For grayscale or PDF/A conversion, install 64-bit Ghostscript. Office files
-need LibreOffice. PowerPoint export uses Pandoc. Markdown conversion needs
-both Pandoc and LibreOffice. Signature reports require pdfsig.exe on PATH.
-Close and reopen JustRite after installing optional programs.
+Open or drop a PDF or PPTX to annotate a local copy. Navigate with the arrows
+or Page Up and Page Down. Save as (Ctrl+Shift+S) creates a separate file.
+Choose .justrite to keep editing individual strokes. Ordinary PDF exports
+add a transparent layer to each marked page. Redacted PDF exports flatten
+every page. Editable copies retain all original content, even under marks.
+PowerPoint previews are approximate. PPTX export keeps the source deck and
+adds an image over each marked slide. Check the result in PowerPoint.
+PDF tools operate on the selected files or the original PDF. To process an
+annotated version, export it first and choose that file in the toolbox.
 
-For a local diagnostic, run JustRite.exe --self-test and open
-%TEMP%\JustRite-diagnostics.txt. This checks sample files in a temporary
-workspace. It does not test Windows dialogs or the WebView2 window.
+Drafts save locally. Back up %LOCALAPPDATA%\JustRite\Studio with the app
+closed. Uninstalling keeps this data. Use trusted documents and protect
+local copies. Live collaboration is available in the separate web edition.
 
-See licenses for third-party licenses, versions, sources and notices.
+Included helpers are qpdf, Poppler utilities and Tesseract with English OCR.
+Ghostscript adds grayscale and PDF/A conversions. LibreOffice adds Office
+conversions. Converting a PDF to PowerPoint needs Pandoc. Opening a PPTX
+for annotation works without Office or Pandoc. Markdown conversion needs
+Pandoc and LibreOffice. Signature reports require pdfsig.exe on PATH.
+Restart JustRite after installing optional programs.
+
+Run JustRite.exe --self-test to check the board, PowerPoint and PDF exports
+on temporary samples. Read %TEMP%\JustRite-diagnostics.txt for the outcome.
+See the licenses directory for third-party sources and notices.

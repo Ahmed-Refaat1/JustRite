@@ -17,11 +17,13 @@ check:
 	cargo fmt --check
 	cargo clippy --locked --all-targets -- -D warnings
 	cargo test --locked
+	cargo clippy --locked --no-default-features --features desktop --bin justrite-desktop -- -D warnings
+	cargo test --locked --no-default-features --features desktop --bin justrite-desktop
 	cd web && npm run check
 
 integration:
 	bash tests/integration.sh
 
-windows: web
-	cargo build --locked --release --target x86_64-pc-windows-gnu --features desktop
+windows:
+	cargo build --locked --release --target x86_64-pc-windows-gnu --no-default-features --features desktop --bin justrite-desktop
 	python3 desktop/package.py

@@ -1,8 +1,5 @@
 //! JustRite is a single, trusted workspace. Put it behind authentication for network use.
-#![cfg_attr(all(windows, feature = "desktop"), windows_subsystem = "windows")]
 mod access;
-#[cfg(all(windows, feature = "desktop"))]
-mod desktop;
 mod pdf;
 mod signature;
 mod tools;
@@ -89,12 +86,6 @@ async fn run(State(ws): State<App>, mut form: Multipart) -> Api<Response> {
         .into_response())
 }
 
-#[cfg(all(windows, feature = "desktop"))]
-fn main() {
-    desktop::main();
-}
-
-#[cfg(not(all(windows, feature = "desktop")))]
 #[tokio::main]
 async fn main() -> Result<()> {
     let root = PathBuf::from(std::env::var("JUSTRITE_DATA").unwrap_or_else(|_| ".justrite".into()));

@@ -1,0 +1,916 @@
+[
+  {
+    "op": "merge",
+    "title": "Merge PDF",
+    "description": "Combine several documents in your chosen order.",
+    "color": "blue",
+    "fields": [],
+    "category": "Organize",
+    "multi": true
+  },
+  {
+    "op": "split",
+    "title": "Split PDF",
+    "description": "Save each group of pages as a PDF in a ZIP file.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "count",
+        "label": "Pages per file",
+        "value": 1
+      }
+    ],
+    "category": "Organize",
+    "output": "zip"
+  },
+  {
+    "op": "chapters",
+    "title": "Split by bookmarks",
+    "description": "Create a PDF for each top-level chapter.",
+    "color": "blue",
+    "fields": [],
+    "category": "Organize",
+    "output": "zip"
+  },
+  {
+    "op": "splitSize",
+    "title": "Split by size",
+    "description": "Split into parts that fit a size limit.",
+    "color": "teal",
+    "fields": [
+      {
+        "key": "kb",
+        "label": "Maximum KB per file",
+        "value": 1024
+      }
+    ],
+    "category": "Organize",
+    "output": "zip"
+  },
+  {
+    "op": "tiles",
+    "title": "Split scans",
+    "description": "Separate each page into a grid of image-only pages.",
+    "color": "purple",
+    "fields": [
+      {
+        "key": "columns",
+        "label": "Columns",
+        "value": 2
+      },
+      {
+        "key": "rows",
+        "label": "Rows",
+        "value": 1
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "organize",
+    "title": "Organize PDF",
+    "description": "Drag, rotate, duplicate and delete pages.",
+    "color": "teal",
+    "fields": [],
+    "category": "Organize",
+    "mode": "editor"
+  },
+  {
+    "op": "rotate",
+    "title": "Rotate PDF",
+    "description": "Turn all pages or a selection clockwise.",
+    "color": "blue",
+    "fields": [
+      {
+        "key": "angle",
+        "label": "Degrees",
+        "value": 90,
+        "choices": [
+          "90",
+          "180",
+          "270"
+        ]
+      },
+      {
+        "key": "pages",
+        "label": "Pages (blank for all)",
+        "value": ""
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "extract",
+    "title": "Extract pages",
+    "description": "Keep a range, odd or even pages.",
+    "color": "purple",
+    "fields": [
+      {
+        "key": "pages",
+        "label": "Pages or ranges",
+        "value": "1-2, 3"
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "remove",
+    "title": "Remove pages",
+    "description": "Delete specific pages or ranges.",
+    "color": "pink",
+    "fields": [
+      {
+        "key": "pages",
+        "label": "Pages or ranges",
+        "value": "1-2, 3"
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "reorder",
+    "title": "Reorder pages",
+    "description": "List pages in any order, including duplicates.",
+    "color": "teal",
+    "fields": [
+      {
+        "key": "pages",
+        "label": "Page sequence",
+        "value": "2, 1, 3-z"
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "reverse",
+    "title": "Reverse PDF",
+    "description": "Put the last page first.",
+    "color": "orange",
+    "fields": [],
+    "category": "Organize"
+  },
+  {
+    "op": "autoRotate",
+    "title": "Auto rotate",
+    "description": "Detect text orientation using Tesseract.",
+    "color": "blue",
+    "fields": [],
+    "category": "Organize"
+  },
+  {
+    "op": "removeBlanks",
+    "title": "Remove blank pages",
+    "description": "Discard pages with almost no visible marks.",
+    "color": "green",
+    "fields": [],
+    "category": "Organize"
+  },
+  {
+    "op": "layout",
+    "title": "Multiple pages per sheet",
+    "description": "Arrange pages on a print sheet.",
+    "color": "blue",
+    "fields": [
+      {
+        "key": "count",
+        "label": "Pages per sheet",
+        "value": 4,
+        "choices": [
+          "2",
+          "4",
+          "6",
+          "9"
+        ]
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "booklet",
+    "title": "Booklet",
+    "description": "Pair pages in booklet printing order.",
+    "color": "purple",
+    "fields": [],
+    "category": "Organize"
+  },
+  {
+    "op": "single",
+    "title": "One long page",
+    "description": "Stack pages into a single vertical sheet.",
+    "color": "orange",
+    "fields": [],
+    "category": "Organize"
+  },
+  {
+    "op": "bookmarks",
+    "title": "Edit bookmarks",
+    "description": "Replace the outline with one page number and title per line.",
+    "color": "pink",
+    "fields": [
+      {
+        "key": "text",
+        "label": "Bookmarks",
+        "value": "1 Introduction",
+        "kind": "textarea"
+      }
+    ],
+    "category": "Organize"
+  },
+  {
+    "op": "edit",
+    "title": "Edit PDF",
+    "description": "Add or replace text, images, drawings and shapes.",
+    "color": "blue",
+    "fields": [],
+    "category": "Edit",
+    "mode": "editor"
+  },
+  {
+    "op": "sign",
+    "title": "Sign PDF",
+    "description": "Place a drawn signature on the document.",
+    "color": "pink",
+    "fields": [],
+    "category": "Edit",
+    "mode": "editor"
+  },
+  {
+    "op": "highlight",
+    "title": "Annotate",
+    "description": "Highlight passages and mark up pages.",
+    "color": "orange",
+    "fields": [],
+    "category": "Edit",
+    "mode": "editor"
+  },
+  {
+    "op": "form",
+    "title": "Fill forms",
+    "description": "Enter text and place marks on a form.",
+    "color": "green",
+    "fields": [],
+    "category": "Edit",
+    "mode": "editor"
+  },
+  {
+    "op": "image",
+    "title": "Add image",
+    "description": "Place an image on a PDF page.",
+    "color": "teal",
+    "fields": [],
+    "category": "Edit",
+    "mode": "editor"
+  },
+  {
+    "op": "watermark",
+    "title": "Watermark",
+    "description": "Add diagonal text across every page.",
+    "color": "blue",
+    "fields": [
+      {
+        "key": "text",
+        "label": "Text",
+        "value": "CONFIDENTIAL"
+      },
+      {
+        "key": "opacity",
+        "label": "Opacity (%)",
+        "value": 25
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "stamp",
+    "title": "Add stamp",
+    "description": "Stamp the top right of each page.",
+    "color": "pink",
+    "fields": [
+      {
+        "key": "text",
+        "label": "Stamp text",
+        "value": "APPROVED"
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "numbers",
+    "title": "Page numbers",
+    "description": "Use {n} for page number and {total} for page count.",
+    "color": "purple",
+    "fields": [
+      {
+        "key": "text",
+        "label": "Format",
+        "value": "Page {n} of {total}"
+      },
+      {
+        "key": "start",
+        "label": "Start at",
+        "value": 1
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "crop",
+    "title": "Crop PDF",
+    "description": "Adjust the visible margins. Cropped content stays in the file.",
+    "color": "teal",
+    "fields": [
+      {
+        "key": "margin",
+        "label": "Trim each side (points)",
+        "value": 18
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "scale",
+    "title": "Scale content",
+    "description": "Resize page contents around their center.",
+    "color": "blue",
+    "fields": [
+      {
+        "key": "scale",
+        "label": "Scale (%)",
+        "value": 85
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "overlay",
+    "title": "Overlay PDFs",
+    "description": "Layer a second PDF over the first.",
+    "color": "purple",
+    "fields": [],
+    "category": "Edit",
+    "multi": true
+  },
+  {
+    "op": "metadata",
+    "title": "Edit metadata",
+    "description": "Replace document properties. Blank fields are cleared.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "Title",
+        "label": "Title",
+        "value": ""
+      },
+      {
+        "key": "Author",
+        "label": "Author",
+        "value": ""
+      },
+      {
+        "key": "Subject",
+        "label": "Subject",
+        "value": ""
+      },
+      {
+        "key": "Keywords",
+        "label": "Keywords",
+        "value": ""
+      }
+    ],
+    "category": "Edit"
+  },
+  {
+    "op": "attachments",
+    "title": "Add attachments",
+    "description": "Attach files to the first PDF.",
+    "color": "blue",
+    "fields": [],
+    "category": "Edit",
+    "multi": true,
+    "accept": "*"
+  },
+  {
+    "op": "portfolio",
+    "title": "PDF portfolio",
+    "description": "Create a collection from a cover PDF and attachments.",
+    "color": "teal",
+    "fields": [],
+    "category": "Edit",
+    "multi": true,
+    "accept": "*"
+  },
+  {
+    "op": "convert",
+    "title": "Convert PDF",
+    "description": "Choose a conversion format.",
+    "color": "purple",
+    "fields": [],
+    "category": "Convert",
+    "mode": "convert"
+  },
+  {
+    "op": "images",
+    "title": "Images to PDF",
+    "description": "Combine JPG, PNG, TIFF, GIF, BMP or WebP images.",
+    "color": "teal",
+    "fields": [
+      {
+        "key": "size",
+        "label": "Page size",
+        "value": "original",
+        "choices": [
+          "original",
+          "a4",
+          "letter"
+        ]
+      }
+    ],
+    "category": "Convert",
+    "multi": true,
+    "accept": ".jpg,.jpeg,.png,.webp,.bmp,.tiff,.tif,.gif"
+  },
+  {
+    "op": "office",
+    "title": "Office to PDF",
+    "description": "Convert Word, Excel, PowerPoint, OpenDocument or text files.",
+    "color": "blue",
+    "fields": [],
+    "category": "Convert",
+    "accept": ".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.odp,.ods,.rtf,.txt,.csv"
+  },
+  {
+    "op": "markdown",
+    "title": "Markdown to PDF",
+    "description": "Typeset a Markdown document.",
+    "color": "purple",
+    "fields": [],
+    "category": "Convert",
+    "accept": ".md,.markdown"
+  },
+  {
+    "op": "jpg",
+    "title": "PDF to JPG",
+    "description": "Export each page as an image.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "pixels",
+        "label": "Long edge (pixels)",
+        "value": 1800
+      }
+    ],
+    "category": "Convert",
+    "output": "jpg"
+  },
+  {
+    "op": "png",
+    "title": "PDF to PNG",
+    "description": "Export each page as an image.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "pixels",
+        "label": "Long edge (pixels)",
+        "value": 1800
+      }
+    ],
+    "category": "Convert",
+    "output": "png"
+  },
+  {
+    "op": "docx",
+    "title": "PDF to Word",
+    "description": "Convert pages to a DOCX file with LibreOffice.",
+    "color": "blue",
+    "fields": [],
+    "category": "Convert",
+    "output": "docx"
+  },
+  {
+    "op": "pptx",
+    "title": "PDF to PowerPoint",
+    "description": "Place each page as an image on its own slide.",
+    "color": "orange",
+    "fields": [],
+    "category": "Convert",
+    "output": "pptx"
+  },
+  {
+    "op": "csv",
+    "title": "PDF to CSV",
+    "description": "Estimate table columns from text spacing.",
+    "color": "green",
+    "fields": [],
+    "category": "Convert",
+    "output": "csv"
+  },
+  {
+    "op": "text",
+    "title": "PDF to text",
+    "description": "Read selectable text in layout order.",
+    "color": "blue",
+    "fields": [],
+    "category": "Convert",
+    "output": "txt"
+  },
+  {
+    "op": "html",
+    "title": "PDF to HTML",
+    "description": "Package web pages and images as a ZIP.",
+    "color": "purple",
+    "fields": [],
+    "category": "Convert",
+    "output": "zip"
+  },
+  {
+    "op": "extractImages",
+    "title": "Extract images",
+    "description": "Export embedded images to a ZIP archive.",
+    "color": "green",
+    "fields": [],
+    "category": "Convert",
+    "output": "zip"
+  },
+  {
+    "op": "archive",
+    "title": "Archive PDF",
+    "description": "Rewrite with Ghostscript PDF/A-2 settings. Validate before archiving.",
+    "color": "pink",
+    "fields": [],
+    "category": "Convert"
+  },
+  {
+    "op": "compress",
+    "title": "Compress PDF",
+    "description": "Reduce image sizes to create a smaller file.",
+    "color": "green",
+    "fields": [
+      {
+        "key": "quality",
+        "label": "Output quality",
+        "value": "medium",
+        "choices": [
+          "low",
+          "medium",
+          "high"
+        ]
+      }
+    ],
+    "category": "Optimize"
+  },
+  {
+    "op": "optimize",
+    "title": "Lossless compression",
+    "description": "Recompress streams without changing image resolution.",
+    "color": "teal",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "ocr",
+    "title": "OCR PDF",
+    "description": "Recognize text in scans to make them searchable.",
+    "color": "purple",
+    "fields": [
+      {
+        "key": "language",
+        "label": "Tesseract language code",
+        "value": "eng"
+      }
+    ],
+    "category": "Optimize"
+  },
+  {
+    "op": "repair",
+    "title": "Repair PDF",
+    "description": "Rebuild damaged PDFs with Ghostscript.",
+    "color": "orange",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "linearize",
+    "title": "Fast web view",
+    "description": "Optimize page loading for the web.",
+    "color": "blue",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "decompress",
+    "title": "Decompress PDF",
+    "description": "Unpack compressed content streams.",
+    "color": "teal",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "gray",
+    "title": "Grayscale",
+    "description": "Convert colors to shades of gray.",
+    "color": "gray",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "invert",
+    "title": "Invert colors",
+    "description": "Invert each rendered page.",
+    "color": "purple",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "replaceColor",
+    "title": "Replace color",
+    "description": "Swap a color in an image-only copy.",
+    "color": "pink",
+    "fields": [
+      {
+        "key": "from",
+        "label": "Find color",
+        "value": "#ffffff",
+        "kind": "color"
+      },
+      {
+        "key": "to",
+        "label": "Replace with",
+        "value": "#fff3d1",
+        "kind": "color"
+      },
+      {
+        "key": "tolerance",
+        "label": "Channel tolerance (0–255)",
+        "value": 12
+      }
+    ],
+    "category": "Optimize"
+  },
+  {
+    "op": "contrast",
+    "title": "Adjust contrast",
+    "description": "Increase contrast on rendered pages.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "contrast",
+        "label": "Contrast increase (%)",
+        "value": 25
+      }
+    ],
+    "category": "Optimize"
+  },
+  {
+    "op": "threshold",
+    "title": "Black and white",
+    "description": "Convert scans into two-tone images.",
+    "color": "gray",
+    "fields": [
+      {
+        "key": "level",
+        "label": "Threshold (0–255)",
+        "value": 160
+      }
+    ],
+    "category": "Optimize"
+  },
+  {
+    "op": "scan",
+    "title": "Scanner effect",
+    "description": "Create a softened monochrome copy.",
+    "color": "blue",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "raster",
+    "title": "Rasterize PDF",
+    "description": "Render each page as a flat image.",
+    "color": "green",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "rename",
+    "title": "Auto rename",
+    "description": "Name the output using its first line of text.",
+    "color": "pink",
+    "fields": [],
+    "category": "Optimize"
+  },
+  {
+    "op": "certSign",
+    "title": "Certificate signature",
+    "description": "Choose a PDF, then a PKCS #12 identity. The server receives your key and password. Only use a trusted server over HTTPS or localhost.",
+    "color": "purple",
+    "fields": [
+      {
+        "key": "password",
+        "label": "Certificate password",
+        "value": "",
+        "kind": "password"
+      },
+      {
+        "key": "reason",
+        "label": "Reason",
+        "value": "Approved"
+      }
+    ],
+    "category": "Protect",
+    "multi": true,
+    "accept": ".pdf,.p12,.pfx"
+  },
+  {
+    "op": "protect",
+    "title": "Protect PDF",
+    "description": "Require a password to open this PDF.",
+    "color": "orange",
+    "fields": [
+      {
+        "key": "password",
+        "label": "Password",
+        "value": "",
+        "kind": "password"
+      }
+    ],
+    "category": "Protect"
+  },
+  {
+    "op": "unlock",
+    "title": "Unlock PDF",
+    "description": "Remove password protection using the current password.",
+    "color": "green",
+    "fields": [
+      {
+        "key": "password",
+        "label": "Password",
+        "value": "",
+        "kind": "password"
+      }
+    ],
+    "category": "Protect"
+  },
+  {
+    "op": "permissions",
+    "title": "Set permissions",
+    "description": "Restrict editing and copying in readers that honor permissions.",
+    "color": "blue",
+    "fields": [
+      {
+        "key": "password",
+        "label": "Owner password",
+        "value": "",
+        "kind": "password"
+      },
+      {
+        "key": "print",
+        "label": "Allow printing",
+        "value": "yes",
+        "choices": [
+          "yes",
+          "no"
+        ]
+      }
+    ],
+    "category": "Protect"
+  },
+  {
+    "op": "redact",
+    "title": "Redact PDF",
+    "description": "Permanently obscure selected areas in a flattened copy.",
+    "color": "pink",
+    "fields": [],
+    "category": "Protect",
+    "mode": "editor"
+  },
+  {
+    "op": "sanitize",
+    "title": "Sanitize PDF",
+    "description": "Remove common script, attachment, form and metadata entries.",
+    "color": "teal",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "flatten",
+    "title": "Flatten PDF",
+    "description": "Merge form and annotation appearances into pages.",
+    "color": "purple",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "unlockForms",
+    "title": "Enable form editing",
+    "description": "Clear read-only flags on form fields.",
+    "color": "green",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "removeAnnotations",
+    "title": "Remove annotations",
+    "description": "Remove comments, widgets and links.",
+    "color": "orange",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "removeImages",
+    "title": "Remove images",
+    "description": "Remove embedded image objects.",
+    "color": "blue",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "removeSignatures",
+    "title": "Remove signatures",
+    "description": "Clear signature field values and appearances.",
+    "color": "pink",
+    "fields": [],
+    "category": "Protect"
+  },
+  {
+    "op": "compare",
+    "title": "Compare PDFs",
+    "description": "View a line-by-line text comparison.",
+    "color": "blue",
+    "fields": [],
+    "category": "Inspect",
+    "multi": true,
+    "output": "txt"
+  },
+  {
+    "op": "info",
+    "title": "PDF information",
+    "description": "View properties, page boxes and file details.",
+    "color": "purple",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "signatures",
+    "title": "Check signatures",
+    "description": "Inspect digital signatures using pdfsig.",
+    "color": "teal",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "fonts",
+    "title": "List fonts",
+    "description": "Inspect embedded fonts and encodings.",
+    "color": "orange",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "scripts",
+    "title": "Inspect JavaScript",
+    "description": "Display embedded scripts as plain text.",
+    "color": "green",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "accessibility",
+    "title": "Accessibility review",
+    "description": "Check tagging, language, title, outline and figure descriptions.",
+    "color": "teal",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "structure",
+    "title": "Inspect tags",
+    "description": "Read the accessibility structure tree.",
+    "color": "blue",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "check",
+    "title": "Validate PDF",
+    "description": "Check for structural and stream errors.",
+    "color": "green",
+    "fields": [],
+    "category": "Inspect",
+    "output": "txt"
+  },
+  {
+    "op": "workflow",
+    "title": "Create workflow",
+    "description": "Chain and save repeatable processing steps.",
+    "color": "purple",
+    "fields": [],
+    "category": "Automate",
+    "mode": "workflow"
+  }
+]

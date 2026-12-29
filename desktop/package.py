@@ -37,12 +37,6 @@ ASSETS = {
         "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
     "osd.traineddata": (DATA + "osd.traineddata",
         "9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"),
-    "webview2.zip": (
-        "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/microsoft.web.webview2.1.0.3650.58.nupkg",
-        "911a472128c82ac8baa0c486c23342cc9dd6e7dc50d754e676726642ca065c60"),
-    "excalidraw.license": (
-        "https://raw.githubusercontent.com/excalidraw/excalidraw/v0.18.1/LICENSE",
-        "1352d204fdb90d5e482c13139d848bc2c9300a9a7de358a0a558a23e72d0d8be"),
 }
 
 
@@ -91,18 +85,17 @@ def notices(dest):
         print("qpdf https://github.com/qpdf/qpdf/tree/v12.4.4\n", file=f)
         for url, digest in ASSETS.values():
             print(url, digest, "", sep="\n", file=f)
-    for name in ["excalidraw.license", "qpdf-license.txt", "poppler-src.tar.xz"]:
+    for name in ["qpdf-license.txt", "poppler-src.tar.xz"]:
         shutil.copy2(CACHE / name, dest / name)
     meta = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--offline", "--format-version", "1",
-        "--filter-platform", TARGET, "--features", "desktop"], cwd=ROOT))
-    npm = json.loads((ROOT / "web/package-lock.json").read_text())["packages"]
+        "--filter-platform", TARGET, "--no-default-features", "--features", "desktop"], cwd=ROOT))
+    for notice in (ROOT / "desktop/fonts").glob("*-LICENSE.txt"):
+        shutil.copy2(notice, dest / notice.name)
     libs = [(p["name"], p["version"], p["license"], Path(p["manifest_path"]).parent)
             for p in meta["packages"] if p["name"] != "justrite"]
-    libs.extend((key.split("node_modules/")[-1], p["version"], p.get("license"), ROOT / "web" / key)
-                for key, p in npm.items() if key and not p.get("dev") and "version" in p)
     with (dest / "Libraries.txt").open("w", encoding="utf8") as f:
-        print("Rust and JavaScript dependency inventory, including build dependencies\n", file=f)
+        print("Rust dependency inventory, including build dependencies\n", file=f)
         for name, version, license_id, root in sorted(libs, key=lambda row: row[0]):
             print("\n\n----", name, version, license_id or "", "----\n", file=f)
             if not root.is_dir():
@@ -117,16 +110,11 @@ def notices(dest):
 def stage(tmp, app):
     app.mkdir()
     executable = app / "JustRite.exe"
-    shutil.copy2(CARGO / TARGET / "release/justrite.exe", executable)
+    shutil.copy2(CARGO / TARGET / "release/justrite-desktop.exe", executable)
     subprocess.run(["x86_64-w64-mingw32-strip", "--strip-debug", executable], check=True)
     shutil.copy2(ROOT / "desktop/Readme.txt", app)
-    shutil.copytree(ROOT / "web/dist", app / "web/dist")
     licenses = app / "licenses"
     notices(licenses)
-    with zipfile.ZipFile(CACHE / "webview2.zip") as package:
-        (app / "WebView2Loader.dll").write_bytes(package.read("build/native/x64/WebView2Loader.dll"))
-        for name in ["LICENSE.txt", "NOTICE.txt"]:
-            (licenses / ("WebView2-" + name)).write_bytes(package.read(name))
     for name in ["qpdf.zip", "poppler.zip"]:
         with zipfile.ZipFile(CACHE / name) as archive:
             for member in archive.namelist():

@@ -2,7 +2,19 @@
 
 JustRite runs as a Windows desktop app or a self-hosted workspace. The [tool index](api.md#processing-index) lists the exact processing operations. The catalog has 78 entries, including individual editing modes, a format picker and a workflow builder. The reference for the PDF workflows is the [Stirling-PDF v3.6.2 editor registry](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.2/frontend/src/editor/core/data/useTranslatedToolRegistry.tsx).
 
-## PDF workflows
+## Windows 0.2 desktop
+
+The [Windows guide](windows.md) describes the native Rust editor. The PDF processing engine and catalog are shared. The desktop app has its own board, document viewer, shape library, recent files and workflow controls. It can edit individual marks on PDFs and PowerPoint slides in local drafts. It does not implement all of the browser editor or any live sessions.
+
+| Feature | Desktop behavior |
+| --- | --- |
+| Board | 100 searchable symbols across nine groups, hand-drawn outlines, five starter templates, pressure-aware pencil, marker, text, notes, images, object editing and connected shapes |
+| Saving | Local autosave and editable native files. Board export to PNG, SVG or an image-based PDF. Basic Excalidraw import is approximate. |
+| Documents | Multi-page ink and shapes, text overlays, slide navigation, annotated PDF and PPTX copies. Full-fidelity Office rendering and conversion to native PowerPoint ink are outside this preview. |
+| Privacy | Editable files preserve their source. PDF exports containing a redaction box are fully rasterized. A filled shape or highlighter does not remove text. |
+| Collaboration | Use the separate browser edition for shared boards, live cursors, reactions, votes and timers. |
+
+## Browser PDF workflows
 
 | Area | Available | Limits |
 | --- | --- | --- |
@@ -16,7 +28,7 @@ JustRite runs as a Windows desktop app or a self-hosted workspace. The [tool ind
 | Inspection | Text diff, fonts, script listing, metadata, structural check, tags and accessibility indicators | These checks cannot certify compliance or safety. They do not include visual diffing or AI classification. |
 | Automation | Batch uploads, ZIP results, ordered API pipelines and locally stored workflow recipes | No watch folders, distributed job queue, tenant-specific keys, cloud-drive synchronization or webhook delivery. |
 
-## Boards
+## Browser boards
 
 | Area | Available | Limits |
 | --- | --- | --- |

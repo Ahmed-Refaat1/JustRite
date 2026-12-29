@@ -1,14 +1,15 @@
 [package]
 name = "justrite"
-version = "0.1.0"
+version = "0.2.0"
+default-run = "justrite"
 edition = "2024"
 description = "Desktop and self-hosted PDF toolbox and whiteboard workspace"
 
 [dependencies]
 anyhow = "1"
-axum = { version = "0.8", features = ["multipart", "ws"] }
-tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["fs", "set-header", "trace"] }
+axum = { optional = true, version = "0.8", features = ["multipart", "ws"] }
+tokio = { optional = true, version = "1", features = ["full"] }
+tower-http = { optional = true, version = "0.6", features = ["fs", "set-header", "trace"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
@@ -17,22 +18,39 @@ lopdf = {version = "0.38", default-features = false}
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "tiff"] }
 zip = { version = "4", default-features = false, features = ["deflate"] }
 wait-timeout = "0.2"
-futures-util = "0.3"
+futures-util = { version = "0.3", optional = true }
 similar = "2.7"
 openssl = "0.10"
+
+eframe = { version = "0.32.3", optional = true, default-features = false, features = ["glow","x11","default_fonts"] }
+egui = {version="0.32.3",features=["serde"],optional=true}
+egui-phosphor = {version = "0.10", optional = true}
+rfd = {version = "0.15.4", optional = true}
+resvg = {version = "0.45.1", optional = true}
+roxmltree = {version = "0.20", optional = true}
+base64 = {version = "0.22", optional = true}
 
 [profile.dev]
 debug = 0
 
+[[bin]]
+name = "justrite"
+path = "src/main.rs"
+required-features = ["server"]
+
+[[bin]]
+name = "justrite-desktop"
+path = "src/desktop.rs"
+required-features = ["desktop"]
+
 [features]
-desktop = ["dep:tao", "dep:wry", "dep:windows-sys", "dep:embed-resource"]
+default = ["server"]
+server = ["dep:axum", "dep:tokio", "dep:tower-http", "dep:futures-util"]
+desktop = ["dep:eframe","dep:egui","dep:egui-phosphor","dep:rfd","dep:resvg","dep:roxmltree","dep:base64","dep:embed-resource"]
 
 [target.'cfg(windows)'.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }
-tao = { version = "0.38", optional = true }
-wry = { version = "0.58", optional = true, default-features = false, features = ["os-webview"] }
 url = "2"
-windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging","Win32_UI_Controls_Dialogs","Win32_Foundation"] }
 
 [build-dependencies]
 embed-resource = { version = "3", optional = true }

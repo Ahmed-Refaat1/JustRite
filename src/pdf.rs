@@ -219,7 +219,7 @@ pub fn images(data: &[Vec<u8>], size: &str, dimensions: &Value) -> Result<Vec<u8
     pages(&mut d, parent, kids);
     encode(&mut d)
 }
-fn inherit<'a>(d: &'a Document, mut id: ObjectId, key: &[u8]) -> Option<&'a Object> {
+pub(crate) fn inherit<'a>(d: &'a Document, mut id: ObjectId, key: &[u8]) -> Option<&'a Object> {
     for _ in 0..64 {
         let obj = d.get_dictionary(id).ok()?;
         if let Ok(v) = obj.get(key) {
@@ -229,7 +229,7 @@ fn inherit<'a>(d: &'a Document, mut id: ObjectId, key: &[u8]) -> Option<&'a Obje
     }
     None
 }
-fn bounds(d: &Document, p: ObjectId) -> Result<[f32; 4]> {
+pub(crate) fn bounds(d: &Document, p: ObjectId) -> Result<[f32; 4]> {
     let rect = inherit(d, p, b"CropBox")
         .or_else(|| inherit(d, p, b"MediaBox"))
         .context("Page size missing")?

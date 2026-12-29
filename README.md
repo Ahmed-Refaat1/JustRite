@@ -1,16 +1,36 @@
 # JustRite
 
-JustRite brings PDF editing and collaborative whiteboards to Windows 10 and 11 and to self-hosted workspaces. A Rust service handles files, PDF transformations, signing, batch jobs, and live board sessions. A React and TypeScript client uses PDF.js for rendering and the Excalidraw editor for drawing.
+JustRite is a native Rust desktop app for drawing diagrams, annotating PDFs and marking up PowerPoint slides on Windows 10 and 11 x64. Open a file, draw on it and save a separate copy. Your local draft keeps strokes and shapes editable.
 
-**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.1.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.1.0/JustRite-Portable-x64.zip) · [Release notes and checksums](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.1.0)
+**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.2.0)
 
-Version 0.1.0 is an unsigned preview for 64-bit Windows 10 and 11. Installation and PDF processing were tested under Wine. The native window and dialogs still need testing on Windows.
+Version 0.2.0 is an unsigned preview. Windows may show an unknown publisher warning. The Windows interface, file dialogs and sample exports were tested under Wine on Linux. Testing on physical Windows hardware and pressure-sensitive pens is still needed.
 
-![JustRite workspace with PDF tools and editable boards](docs/workspace.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/native-dark.png">
+  <img alt="JustRite system architecture diagram with a searchable library of 100 hand-drawn symbols" src="docs/native-board.png">
+</picture>
 
 ## Windows desktop
 
-Run **JustRite-Setup-x64.exe** or extract the portable ZIP and start **JustRite.exe**. The app stores documents locally and requires Microsoft Edge WebView2. Press Ctrl + O to open a file or Ctrl + N to create a whiteboard. See the [Windows guide](docs/windows.md) for building the installer, optional converters, backup and diagnostics.
+Install the EXE or extract the entire portable archive and run **JustRite.exe**. The app follows Windows light or dark mode by default. You can override it in **Settings**. The desktop interface and drawing engine are written in Rust. No browser, WebView2, Node.js, local server or Office installation is required for the editor.
+
+- **Sketch** with a pressure-sensitive pencil, highlighter and eraser. Add text, images, shapes and sticky notes. Use Space and drag to pan, or scroll to zoom.
+- **Diagram** with 100 searchable symbols for software architecture, data structures, UML, entity relationships, logic gates, computer architecture and more. Connect shapes with arrows and right-click a connector for relationship styles.
+- **Annotate** a PDF or PPTX with the same tools. Press Ctrl+Shift+S to export. Save an editable `.justrite` file for future changes.
+- **Process PDFs** with the 78-entry toolbox. The packages include qpdf, Poppler and English Tesseract OCR. Some conversions need extra programs.
+
+[Windows guide](docs/windows.md) · [Light theme](docs/native-board.png) · [Dark theme](docs/native-dark.png) · [Feature coverage](docs/coverage.md)
+
+![A PowerPoint slide marked with a pencil in JustRite](docs/native-slides.png)
+
+PowerPoint previews approximate complex slides. The exported presentation retains the original slide objects and adds one transparent picture per marked slide. PDF annotations are image overlays. Redaction exports flatten all pages. Keep original documents and review output before sharing.
+
+## Self-hosted edition
+
+The repository also includes the separate Rust server and React/TypeScript client for live whiteboards and browser PDF workflows. This edition uses Excalidraw and PDF.js. Its collaboration features, file formats and editor differ from the desktop app.
+
+![Self-hosted workspace](docs/workspace.png)
 
 ## Run locally
 
@@ -31,7 +51,7 @@ Visit [http://127.0.0.1:3000](http://127.0.0.1:3000). To use another address, su
 
 Without Make, run `npm ci` and `npm run build` in `web/`, then `cargo run --release --locked` in the repository root. Node.js is only required to build and test the client.
 
-## First steps
+## First steps in the web edition
 
 1. Open **Quarterly report.pdf** to try the editor. Draw, insert a signature, or reorganize the three pages. **Save** replaces the workspace copy. **Download** creates a separate file.
 2. Open **PDF tools** and select **Merge PDF**. Choose both sample PDFs from **My files**, arrange their order, and download the result. Files submitted directly to a tool stay out of the library unless you choose to save the result.
@@ -57,6 +77,7 @@ Documents submitted to the server are processed there. Individual jobs use tempo
 
 ## Development
 
+- `cargo run --locked --no-default-features --features desktop --bin justrite-desktop` launches the native editor from source. The Linux test build uses X11 and requires Poppler utilities and qpdf for the PDF checks.
 - `make windows` builds the 64-bit installer and portable ZIP on Linux with the [Windows build prerequisites](docs/windows.md#build-an-installer-on-linux).
 - `make build` installs the locked browser dependencies, builds the static client including fonts and PDF assets, and compiles the Rust release binary.
 - `make check` runs Rust formatting checks, Clippy, unit tests and the TypeScript checker. Install the rustfmt and clippy components first.
@@ -67,4 +88,4 @@ The processing checks exercise the output structure and selected properties of s
 
 ## Provenance
 
-JustRite is an independent implementation informed by [Stirling-PDF v3.6.2](https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.2), commit `504c5dcb0b158356baaacbe57f36be1817730341`. It does not ship Stirling's Java server, proprietary modules, or Microsoft Whiteboard code. Microsoft Whiteboard was a feature reference. The drawing surface uses [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1 under its MIT license. PDF.js is distributed under Apache-2.0. See [third-party dependencies](docs/dependencies.md).
+JustRite is an independent implementation informed by [Stirling-PDF v3.6.2](https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.2), commit `504c5dcb0b158356baaacbe57f36be1817730341`. It does not ship Stirling's Java server, proprietary modules, or Microsoft Whiteboard code. Microsoft Whiteboard was a feature reference. The browser drawing surface uses [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1 under its MIT license. PDF.js is distributed under Apache-2.0. See [third-party dependencies](docs/dependencies.md).

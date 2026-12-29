@@ -239,7 +239,7 @@ fn missing(program: &str) -> String {
 fn missing(program: &str) -> String {
     format!("{program} is required for this tool. Install it on the JustRite server.")
 }
-fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
+pub(crate) fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
     #[cfg(not(windows))]
     let exe = {
         let path = Path::new(".bin").join(program);
