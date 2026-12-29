@@ -85,7 +85,3 @@ Documents submitted to the server are processed there. Individual jobs use tempo
 - `make integration` launches a separate seeded server with disposable data. It checks processing, signs a PDF using a temporary test identity, verifies it with pdfsig, and runs Playwright. Use a Playwright Chromium installation or set `CHROMIUM_PATH=/usr/bin/chromium`. The test server uses loopback port 3599 unless `JUSTRITE_TEST_PORT` is set.
 
 The processing checks exercise the output structure and selected properties of sample files. Always review important documents after conversion, redaction, or signing.
-
-## Provenance
-
-JustRite is an independent implementation informed by [Stirling-PDF v3.6.2](https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.2), commit `504c5dcb0b158356baaacbe57f36be1817730341`. It does not ship Stirling's Java server, proprietary modules, or Microsoft Whiteboard code. Microsoft Whiteboard was a feature reference. The browser drawing surface uses [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1 under its MIT license. PDF.js is distributed under Apache-2.0. See [third-party dependencies](docs/dependencies.md).
