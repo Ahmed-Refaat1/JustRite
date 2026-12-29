@@ -1,0 +1,3 @@
+d717d5503abad496d5a05f9e04ba8ba550dcc112b0dc0ada9216b65118099779  JustRite-Setup-x64.exe
+5c014ce4d464cb4e07587edc1aca80f7aa02a6fc05bef0529ee909be45421514  JustRite-Portable-x64.zip
+ccd371ec3fb4d8835e5b19d86062cc04863d3221fc2ed55052f6819a4825a921  JustRite-Windows-source.zip
