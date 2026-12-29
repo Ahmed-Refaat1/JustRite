@@ -1,4 +1,4 @@
-.PHONY: all build web server run check integration
+.PHONY: all build web server run check integration windows
 
 all: build
 
@@ -21,3 +21,7 @@ check:
 
 integration:
 	bash tests/integration.sh
+
+windows: web
+	cargo build --locked --release --target x86_64-pc-windows-gnu --features desktop
+	python3 desktop/package.py

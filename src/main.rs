@@ -1,11 +1,14 @@
 //! JustRite is a single, trusted workspace. Put it behind authentication for network use.
+#![cfg_attr(all(windows, feature = "desktop"), windows_subsystem = "windows")]
 mod access;
+#[cfg(all(windows, feature = "desktop"))]
+mod desktop;
 mod pdf;
 mod signature;
 mod tools;
 mod workspace;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Multipart, State},
@@ -86,6 +89,12 @@ async fn run(State(ws): State<App>, mut form: Multipart) -> Api<Response> {
         .into_response())
 }
 
+#[cfg(all(windows, feature = "desktop"))]
+fn main() {
+    desktop::main();
+}
+
+#[cfg(not(all(windows, feature = "desktop")))]
 #[tokio::main]
 async fn main() -> Result<()> {
     let root = PathBuf::from(std::env::var("JUSTRITE_DATA").unwrap_or_else(|_| ".justrite".into()));
@@ -93,7 +102,19 @@ async fn main() -> Result<()> {
         .nth(1)
         .unwrap_or_else(|| "127.0.0.1:3000".into());
     let ws = Arc::new(Workspace::open(root)?);
-    let app = Router::new()
+    let app = router(ws, "web/dist".into(), access::from_environment());
+    anyhow::ensure!(
+        PathBuf::from("web/dist/index.html").is_file(),
+        "Build the browser client in web/ first (npm ci && npm run build)"
+    );
+    let socket = tokio::net::TcpListener::bind(&address).await?;
+    println!("JustRite listening on http://{address}");
+    axum::serve(socket, app).await?;
+    Ok(())
+}
+
+fn router(ws: App, assets: PathBuf, access: access::Access) -> Router {
+    Router::new()
         .route("/api/health", get(|| async { "JustRite" }))
         .route("/api/files", get(workspace::list).post(workspace::create))
         .route(
@@ -114,7 +135,7 @@ async fn main() -> Result<()> {
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
-        .fallback_service(ServeDir::new("web/dist"))
+        .fallback_service(ServeDir::new(assets))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
@@ -123,17 +144,6 @@ async fn main() -> Result<()> {
             header::REFERRER_POLICY,
             HeaderValue::from_static("no-referrer"),
         ))
-        .layer(axum::middleware::from_fn_with_state(
-            access::from_environment(),
-            access::check,
-        ))
-        .with_state(ws);
-    ensure!(
-        PathBuf::from("web/dist/index.html").is_file(),
-        "Build the browser client in web/ first (npm ci && npm run build)"
-    );
-    let socket = tokio::net::TcpListener::bind(&address).await?;
-    println!("JustRite listening on http://{address}");
-    axum::serve(socket, app).await?;
-    Ok(())
+        .layer(axum::middleware::from_fn_with_state(access, access::check))
+        .with_state(ws)
 }

@@ -38,6 +38,7 @@ import {
   request,
   processFiles,
   download,
+  desktop,
   errorText,
   go,
   report,
@@ -560,11 +561,11 @@ function PdfEditor({
         </button>
         <button
           className="btn primary"
-          title="Download PDF"
+          title={desktop ? 'Save PDF as…' : 'Download PDF'}
           onClick={() => exportFile()}
         >
           <Download />
-          <span>Download</span>
+          <span>{desktop ? 'Save as…' : 'Download'}</span>
         </button>
       </EditorBar>
       <div className="pdf-toolrow row">

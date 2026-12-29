@@ -37,6 +37,7 @@ import {
   ArrowLeft,
   Plus,
   Share2,
+  Save,
   FileText,
   Send,
   Grid2x2,
@@ -45,6 +46,7 @@ import {
 } from 'lucide-react'
 import {
   ApiError,
+  desktop,
   list,
   asFile,
   create,
@@ -360,6 +362,19 @@ function BoardSession({ file, initial }: { file: Entry; initial: Initial }) {
         event.returnValue = true
       }
     }
+    const protect = (event: Event) => {
+      if (pending.current || saving.current) {
+        if (
+          !window.confirm(
+            'This board is still saving. Leave and risk losing recent edits?',
+          )
+        ) {
+          event.preventDefault()
+          void flush()
+        }
+      }
+    }
+    if (desktop) window.addEventListener('jr-navigate', protect)
     window.addEventListener('beforeunload', guard)
     const poll = window.setInterval(() => {
       if (!document.hidden && socket.current?.readyState !== 1)
@@ -371,6 +386,7 @@ function BoardSession({ file, initial }: { file: Entry; initial: Initial }) {
       clearTimeout(timer)
       clearTimeout(initialFit)
       clearTimeout(scheduled.current)
+      window.removeEventListener('jr-navigate', protect)
       window.removeEventListener('beforeunload', guard)
       socket.current?.close()
       void flush()
@@ -651,13 +667,15 @@ function BoardSession({ file, initial }: { file: Entry; initial: Initial }) {
       <EditorBar file={file} status={status}>
         {!present && (
           <>
-            <span
-              className="live row"
-              title={online ? 'Connected to board' : 'Connecting…'}
-            >
-              <Users size={16} />
-              {1 + peerCount}
-            </span>
+            {!desktop && (
+              <span
+                className="live row"
+                title={online ? 'Connected to board' : 'Connecting…'}
+              >
+                <Users size={16} />
+                {1 + peerCount}
+              </span>
+            )}
             {!!end && (
               <button className="btn" onClick={() => open('timer')}>
                 {clock}
@@ -694,14 +712,32 @@ function BoardSession({ file, initial }: { file: Entry; initial: Initial }) {
               <Download />
               <span>Export</span>
             </button>
-            <button
-              className="btn primary"
-              title="Share board"
-              onClick={() => open('share')}
-            >
-              <Share2 />
-              <span>Share</span>
-            </button>
+            {desktop ? (
+              <button
+                className="btn primary"
+                title="Save a board copy with comments and votes"
+                onClick={() =>
+                  download(
+                    new Blob([JSON.stringify(latest.current)], {
+                      type: 'application/json',
+                    }),
+                    file.name + '.justrite',
+                  )
+                }
+              >
+                <Save />
+                <span>Save a copy</span>
+              </button>
+            ) : (
+              <button
+                className="btn primary"
+                title="Share board"
+                onClick={() => open('share')}
+              >
+                <Share2 />
+                <span>Share</span>
+              </button>
+            )}
           </>
         )}
         {present && (

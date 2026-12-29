@@ -1,6 +1,6 @@
 # Feature coverage
 
-JustRite is a single-workspace web application. The [tool index](api.md#processing-index) lists the exact processing operations. The catalog has 78 entries, including individual editing modes, a format picker and a workflow builder. The reference for the PDF workflows is the [Stirling-PDF v3.6.2 editor registry](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.2/frontend/src/editor/core/data/useTranslatedToolRegistry.tsx).
+JustRite runs as a Windows desktop app or a self-hosted workspace. The [tool index](api.md#processing-index) lists the exact processing operations. The catalog has 78 entries, including individual editing modes, a format picker and a workflow builder. The reference for the PDF workflows is the [Stirling-PDF v3.6.2 editor registry](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.2/frontend/src/editor/core/data/useTranslatedToolRegistry.tsx).
 
 ## PDF workflows
 
@@ -27,7 +27,7 @@ JustRite is a single-workspace web application. The [tool index](api.md#processi
 
 ## Platform boundaries
 
-The interface is English. The architecture supports browsers and a self-hosted Rust service. Native desktop and mobile packages, Stirling API compatibility, Microsoft Teams and OneDrive integration, SSO, enterprise provisioning, granular access control, audit dashboards, hosted AI and paid services are outside this implementation. No upstream proprietary components are included.
+The interface is English. The [Windows desktop app](windows.md) keeps boards local and replaces shared links with editable file copies. Live sharing requires the self-hosted Rust service. Some Windows conversions require optional programs. Native macOS, Linux and mobile packages, Stirling API compatibility, Microsoft Teams and OneDrive integration, SSO, enterprise provisioning, granular access control, audit dashboards, hosted AI and paid services are outside this implementation. No upstream proprietary components are included.
 
 ## Verification
 

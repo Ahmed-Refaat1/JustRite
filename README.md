@@ -1,10 +1,16 @@
 # JustRite
 
-JustRite brings PDF editing and collaborative whiteboards into a self-hosted workspace. A Rust service handles files, PDF transformations, signing, batch jobs, and live board sessions. A React and TypeScript client uses PDF.js for rendering and the Excalidraw editor for drawing.
+JustRite brings PDF editing and collaborative whiteboards to Windows 10 and 11 and to self-hosted workspaces. A Rust service handles files, PDF transformations, signing, batch jobs, and live board sessions. A React and TypeScript client uses PDF.js for rendering and the Excalidraw editor for drawing.
 
 ![JustRite workspace with PDF tools and editable boards](docs/workspace.png)
 
+## Windows desktop
+
+Run **JustRite-Setup-x64.exe** or extract the portable ZIP and start **JustRite.exe**. The app stores documents locally and requires Microsoft Edge WebView2. Press Ctrl + O to open a file or Ctrl + N to create a whiteboard. See the [Windows guide](docs/windows.md) for building the installer, optional converters, backup and diagnostics.
+
 ## Run locally
+
+The following steps run the separate self-hosted edition for use through a browser.
 
 Use a current stable Rust toolchain with Cargo, Node.js 22 or 24 with npm, a C compiler, pkg-config and OpenSSL development headers. The build has been tested on Linux x86-64. Run commands from the project root.
 
@@ -31,7 +37,7 @@ Without Make, run `npm ci` and `npm run build` in `web/`, then `cargo run --rele
 
 [PDF editor](docs/editor.png) · [Board](docs/board.png) · [Feature coverage](docs/coverage.md) · [HTTP API](docs/api.md)
 
-## Configuration and privacy
+## Server configuration and privacy
 
 | Environment variable | Behavior |
 | --- | --- |
@@ -47,6 +53,7 @@ Documents submitted to the server are processed there. Individual jobs use tempo
 
 ## Development
 
+- `make windows` builds the 64-bit installer and portable ZIP on Linux with the [Windows build prerequisites](docs/windows.md#build-an-installer-on-linux).
 - `make build` installs the locked browser dependencies, builds the static client including fonts and PDF assets, and compiles the Rust release binary.
 - `make check` runs Rust formatting checks, Clippy, unit tests and the TypeScript checker. Install the rustfmt and clippy components first.
 - For UI development, start the built service and run `npm run dev` in `web/`. Vite forwards API and WebSocket requests to port 3000.

@@ -105,6 +105,26 @@ impl Job {
                 fs::create_dir(&dir)?;
                 let out = step.execute(&dir, &inputs)?;
                 inputs = vec![out];
+                #[cfg(windows)]
+                {
+                    // An exiting console host can hold its working directory briefly.
+                    // Keep cleanup strict but tolerate transient sharing violations.
+                    let mut retries = 0;
+                    loop {
+                        match fs::remove_dir_all(&dir) {
+                            Err(e) if e.raw_os_error() == Some(32) && retries < 8 => {
+                                std::thread::sleep(Duration::from_millis(20 << retries.min(5)));
+                                retries += 1;
+                            }
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+                            other => {
+                                other.context("Removing temporary job files")?;
+                                break;
+                            }
+                        }
+                    }
+                }
+                #[cfg(not(windows))]
                 fs::remove_dir_all(dir)?;
             }
             let out = inputs.remove(0);
@@ -163,16 +183,91 @@ fn bundle(dir: &Path, stem: &str, prefix: &str, ext: &str) -> Result<Output> {
     }
     archive(stem, files)
 }
-fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
-    let path = Path::new(".bin").join(program);
-    let exe = if path.is_file() {
-        path.canonicalize()?
-    } else {
-        PathBuf::from(program)
+#[cfg(windows)]
+fn executable(program: &str) -> Option<PathBuf> {
+    use std::env;
+    let root = env::current_exe().ok()?.parent()?.join("tools");
+    let filename = format!("{program}.exe");
+    let mut candidates = vec![
+        root.join("qpdf/bin").join(&filename),
+        root.join("poppler/Library/bin").join(&filename),
+        root.join("tesseract").join(&filename),
+    ];
+    let prog = env::var_os("ProgramFiles").map(PathBuf::from);
+    if let Some(dir) = prog {
+        match program {
+            "soffice" => candidates.push(dir.join("LibreOffice/program/soffice.exe")),
+            "tesseract" => candidates.push(dir.join("Tesseract-OCR/tesseract.exe")),
+            "pandoc" => candidates.push(dir.join("Pandoc/pandoc.exe")),
+            "gs" => {
+                if let Ok(entries) = fs::read_dir(dir.join("gs")) {
+                    let mut versions: Vec<_> = entries.flatten().map(|e| e.path()).collect();
+                    versions.sort();
+                    candidates.extend(versions.iter().rev().map(|d| d.join("bin/gswin64c.exe")));
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(user) = env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        candidates.push(user.join("Pandoc").join(&filename));
+        candidates.push(user.join("Programs/Tesseract-OCR").join(&filename));
+    }
+    if let Some(path) = env::var_os("PATH") {
+        for dir in env::split_paths(&path).filter(|d| d.is_absolute()) {
+            if program == "gs" {
+                candidates.push(dir.join("gswin64c.exe"));
+            }
+            candidates.push(dir.join(&filename));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+#[cfg(windows)]
+fn missing(program: &str) -> String {
+    let app = match program {
+        "gs" => "Ghostscript for Windows (64-bit)",
+        "soffice" => "LibreOffice",
+        "tesseract" => "Tesseract OCR",
+        "pandoc" => "Pandoc",
+        "pdfsig" => "Poppler with pdfsig.exe on PATH",
+        other => other,
     };
+    format!("This tool needs {app}. Install it on this PC, then reopen JustRite.")
+}
+#[cfg(not(windows))]
+fn missing(program: &str) -> String {
+    format!("{program} is required for this tool. Install it on the JustRite server.")
+}
+fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
+    #[cfg(not(windows))]
+    let exe = {
+        let path = Path::new(".bin").join(program);
+        if path.is_file() {
+            path.canonicalize()?
+        } else {
+            PathBuf::from(program)
+        }
+    };
+    #[cfg(windows)]
+    let exe = executable(program).with_context(|| missing(program))?;
+    let mut command = Command::new(&exe);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        if program == "tesseract"
+            && let Some(data) = exe
+                .parent()
+                .map(|p| p.join("tessdata"))
+                .filter(|p| p.is_dir())
+        {
+            command.env("TESSDATA_PREFIX", data);
+        }
+    }
     let stdout = dir.join("stdout.log");
     let stderr = dir.join("stderr.log");
-    let mut child = Command::new(exe)
+    let mut child = command
         .current_dir(dir)
         .env_remove("JUSTRITE_PASSWORD")
         .env("XDG_CACHE_HOME", dir.join("cache"))
@@ -181,9 +276,7 @@ fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
         .stdout(fs::File::create(&stdout)?)
         .stderr(fs::File::create(&stderr)?)
         .spawn()
-        .with_context(|| {
-            format!("{program} is required for this tool. Install it on the JustRite server.")
-        })?;
+        .with_context(|| missing(program))?;
     let Some(status) = child.wait_timeout(Duration::from_secs(100))? else {
         let _ = child.kill();
         let _ = child.wait();
@@ -472,6 +565,26 @@ impl Step {
                     &[src, "--overlay", &paths[1], "--repeat=1-z", "--", dest],
                 )?;
             }
+            #[cfg(windows)]
+            "compress" | "repair" if executable("gs").is_none() => {
+                let quality = match string("quality") {
+                    "low" => "--jpeg-quality=40",
+                    "high" => "--jpeg-quality=93",
+                    _ => "--jpeg-quality=75",
+                };
+                let mut args = vec![src];
+                if op == "compress" {
+                    args.extend([
+                        "--object-streams=generate",
+                        "--recompress-flate",
+                        "--compression-level=9",
+                        "--optimize-images",
+                        quality,
+                    ]);
+                }
+                args.push(dest);
+                run(dir, "qpdf", &args)?;
+            }
             "compress" | "gray" | "repair" | "archive" => {
                 let preset = match string("quality") {
                     "low" => "/screen",
@@ -687,6 +800,13 @@ impl Step {
                     )?;
                     source = "source.rtf";
                 }
+                #[cfg(windows)]
+                let profile = format!(
+                    "-env:UserInstallation={}",
+                    url::Url::from_directory_path(dir.join("profile"))
+                        .map_err(|_| anyhow::anyhow!("Invalid temporary profile path"))?
+                );
+                #[cfg(not(windows))]
                 let profile = format!("-env:UserInstallation=file://{}/profile", dir.display());
                 let mut args = vec!["--headless", "--norestore", &profile];
                 if op == "docx" {

@@ -2,7 +2,7 @@
 name = "justrite"
 version = "0.1.0"
 edition = "2024"
-description = "Self-hosted PDF toolbox and collaborative whiteboard workspace"
+description = "Desktop and self-hosted PDF toolbox and whiteboard workspace"
 
 [dependencies]
 anyhow = "1"
@@ -23,3 +23,16 @@ openssl = "0.10"
 
 [profile.dev]
 debug = 0
+
+[features]
+desktop = ["dep:tao", "dep:wry", "dep:windows-sys", "dep:embed-resource"]
+
+[target.'cfg(windows)'.dependencies]
+openssl = { version = "0.10", features = ["vendored"] }
+tao = { version = "0.38", optional = true }
+wry = { version = "0.58", optional = true, default-features = false, features = ["os-webview"] }
+url = "2"
+windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging","Win32_UI_Controls_Dialogs","Win32_Foundation"] }
+
+[build-dependencies]
+embed-resource = { version = "3", optional = true }

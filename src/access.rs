@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 pub type Access = Option<Arc<str>>;
 
+#[cfg(not(all(windows, feature = "desktop")))]
 pub fn from_environment() -> Access {
     std::env::var("JUSTRITE_PASSWORD")
         .ok()

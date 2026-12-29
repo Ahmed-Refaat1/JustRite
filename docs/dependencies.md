@@ -12,6 +12,8 @@ The application has its own Rust service and browser interface. [Cargo.lock](../
 | [React](https://react.dev/), MIT and [Lucide](https://lucide.dev/), ISC | UI and icons |
 | [Inter](https://rsms.me/inter/) and [Caveat](https://github.com/impallari/Caveat), SIL OFL | Workspace and handwriting fonts |
 
+The [Windows package](windows.md) uses Tao, Wry, Microsoft WebView2 and NSIS. It includes standalone qpdf, Poppler and Tesseract tools. Bundled third-party notices and the Poppler source archive are in the installed licenses directory.
+
 The server invokes the following programs on the host. Configure them on PATH. A locally installed executable in `.bin/` under the project root takes precedence. Only trusted administrators should be able to write to the installation directory.
 
 | Program | Operations |

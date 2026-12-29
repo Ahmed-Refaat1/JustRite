@@ -22,6 +22,7 @@ import {
   asFile,
   create,
   download,
+  desktop,
   errorText,
   fileRoute,
   fileSize,
@@ -234,7 +235,7 @@ export function ToolDialog({
         <div className="form">
           <div className="success">
             <CheckCircle2 />
-            <b>Ready to download</b>
+            <b>{desktop ? 'Ready to save' : 'Ready to download'}</b>
             <span>
               {result.name} · {fileSize(result.size)}
             </span>
@@ -263,7 +264,7 @@ export function ToolDialog({
               onClick={() => download(result, result.name)}
             >
               <Download />
-              Download
+              {desktop ? 'Save as…' : 'Download'}
             </button>
           </div>
         </div>

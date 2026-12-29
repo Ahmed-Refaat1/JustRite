@@ -25,9 +25,9 @@ use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Entry {
-    id: Uuid,
+    pub(crate) id: Uuid,
     name: String,
-    kind: String,
+    pub(crate) kind: String,
     modified: u64,
     rev: u64,
     size: usize,
@@ -167,14 +167,17 @@ pub async fn create(
     Query(params): Query<Create>,
     data: Bytes,
 ) -> Api<Json<Entry>> {
-    let e = entry(&params.name, &params.kind, &data)?;
-    ws.write(&e, &data)?;
+    Ok(Json(insert(&ws, &params.name, &params.kind, &data).await?))
+}
+pub async fn insert(ws: &App, name: &str, kind: &str, data: &[u8]) -> Result<Entry> {
+    let e = entry(name, kind, data)?;
+    ws.write(&e, data)?;
     let mut current = ws.index.write().await;
     let mut next = current.clone();
     next.insert(e.id, e.clone());
     ws.persist(&next)?;
     *current = next;
-    Ok(Json(e))
+    Ok(e)
 }
 pub async fn read(State(ws): State<App>, Path(id): Path<Uuid>) -> Api<Response> {
     let files = ws.index.read().await;

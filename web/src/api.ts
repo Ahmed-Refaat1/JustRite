@@ -1,3 +1,11 @@
+declare global {
+  interface Window {
+    __JUSTRITE_DESKTOP__?: boolean
+    ipc?: { postMessage: (message: string) => void }
+  }
+}
+export const desktop = !!window.__JUSTRITE_DESKTOP__
+
 export interface Entry {
   id: string
   name: string

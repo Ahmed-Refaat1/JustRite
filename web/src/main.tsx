@@ -36,6 +36,7 @@ import {
   download,
   fileRoute,
   fileSize,
+  desktop,
   go,
   initials,
   list,
@@ -142,8 +143,8 @@ function Heroes({ upload }: { upload: () => void }) {
           <h1>Work with PDFs</h1>
           <p>Edit, convert, and organize your PDFs.</p>
           <button className="btn primary" onClick={upload}>
-            <Upload />
-            Upload PDF
+            {desktop ? <FolderOpen /> : <Upload />}
+            {desktop ? 'Open PDF' : 'Upload PDF'}
           </button>
         </div>
       </div>
@@ -151,7 +152,11 @@ function Heroes({ upload }: { upload: () => void }) {
         <img className="hero-art" src="/board.svg" alt="" />
         <div>
           <h1>Whiteboard</h1>
-          <p>Sketch, brainstorm, and collaborate.</p>
+          <p>
+            {desktop
+              ? 'Sketch, plan, and organize ideas.'
+              : 'Sketch, brainstorm, and collaborate.'}
+          </p>
           <button
             className="btn violet"
             onClick={() => newBoard().catch(report)}
@@ -534,7 +539,7 @@ function Files({
                 }
               >
                 <Download />
-                Download
+                {desktop ? 'Save as…' : 'Download'}
               </button>
               <button
                 className="danger"
@@ -615,6 +620,22 @@ function App() {
       scrollTo(0, 0)
     }
     const key = (e: KeyboardEvent) => {
+      if (
+        desktop &&
+        e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !e.defaultPrevented
+      ) {
+        const letter = e.key.toLowerCase()
+        if (letter === 'o' || letter === 'n') {
+          e.preventDefault()
+          if (letter === 'n') newBoard().catch(report)
+          else
+            pick('.pdf,.excalidraw,.justrite', true).then(upload).catch(report)
+          return
+        }
+      }
       if (!editing && e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         dialog('search')
@@ -636,6 +657,9 @@ function App() {
       window.removeEventListener('jr-message', alert)
     }
   }, [editing, hash])
+  useEffect(() => {
+    if (desktop) window.ipc?.postMessage('ready')
+  }, [])
   useEffect(() => {
     void reload()
     if (!editing) window.addEventListener('focus', reload)
@@ -727,8 +751,8 @@ function App() {
                           </button>
                         ) : (
                           <button className="btn" onClick={uploadPdf}>
-                            <Upload />
-                            Upload PDF
+                            {desktop ? <FolderOpen /> : <Upload />}
+                            {desktop ? 'Open PDF' : 'Upload PDF'}
                           </button>
                         )}
                         <button className="btn primary" onClick={start}>
@@ -809,25 +833,41 @@ function App() {
               <FileText /> PDF tools
             </h3>
             <p>
-              Upload a PDF to read, edit or sign it. Choose a tool to process
-              files without adding the originals to your workspace.
+              {desktop
+                ? 'Open a PDF to work on a local copy. Save as writes a separate file to the folder you choose.'
+                : 'Upload a PDF to read, edit or sign it. Choose a tool to process files without adding the originals to your workspace.'}
             </p>
             <h3>
               <PanelTop /> Whiteboards
             </h3>
             <p>
-              Use the mouse wheel to pan and Ctrl or ⌘ with the wheel to zoom.
-              Press ? on a board for shortcuts. Share its link with people who
-              have access to this server.
+              {desktop
+                ? 'Press Ctrl + N to start a board. Your edits save automatically. Save a copy includes comments and votes. Export the drawing as an Excalidraw file, PDF, SVG or PNG.'
+                : 'Use the mouse wheel to pan and Ctrl or ⌘ with the wheel to zoom. Press ? on a board for shortcuts. Share its link with people who have access to this server.'}
             </p>
             <h3>
               <Layers /> Workspace
             </h3>
             <p>
-              Search with Ctrl or ⌘ + K. Files live on this JustRite server and
-              are shared by everyone who can access it. Open My files and select
-              Trash to restore deleted items.
+              {desktop
+                ? 'Use Ctrl + O to open PDFs and boards, and Ctrl + K to search My files. JustRite stores copies in %LOCALAPPDATA%\\JustRite\\Workspace.'
+                : 'Search with Ctrl or ⌘ + K. Files live on this JustRite server and are shared by everyone who can access it.'}{' '}
+              Open My files and select Trash to restore deleted items.
             </p>
+            {desktop && (
+              <>
+                <h3>
+                  <CircleHelp />
+                  Windows tools
+                </h3>
+                <p>
+                  English OCR is included. Office files need LibreOffice.
+                  Markdown and PowerPoint exports may also need Pandoc. Install
+                  Ghostscript for grayscale or PDF/A output and pdfsig for
+                  signature inspection.
+                </p>
+              </>
+            )}
           </div>
         </Modal>
       )}
