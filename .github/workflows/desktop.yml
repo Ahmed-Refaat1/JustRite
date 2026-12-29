@@ -1,0 +1,56 @@
+name: Portable desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, desktop-port]
+    paths:
+      - 'src/**'
+      - 'desktop/**'
+      - 'tests/**'
+      - 'Cargo.*'
+      - 'Makefile'
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            build: macos-universal
+            archive: JustRite-macOS-universal.zip
+          - runner: ubuntu-22.04
+            build: linux
+            archive: JustRite-Linux-x86_64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up stable Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+      - name: Install Linux test tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Install Mac test tools and both Rust targets
+        if: runner.os == 'macOS'
+        run: |
+          brew install qpdf poppler
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Run desktop tests
+        run: cargo test --locked --workspace
+      - name: Build and verify the archive
+        run: make ${{ matrix.build }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.build }}
+          path: target/portable/${{ matrix.archive }}
+          if-no-files-found: error
+          compression-level: 0
