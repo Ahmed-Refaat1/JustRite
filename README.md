@@ -2,6 +2,10 @@
 
 JustRite brings PDF editing and collaborative whiteboards to Windows 10 and 11 and to self-hosted workspaces. A Rust service handles files, PDF transformations, signing, batch jobs, and live board sessions. A React and TypeScript client uses PDF.js for rendering and the Excalidraw editor for drawing.
 
+**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.1.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.1.0/JustRite-Portable-x64.zip) · [Release notes and checksums](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.1.0)
+
+Version 0.1.0 is an unsigned preview for 64-bit Windows 10 and 11. Installation and PDF processing were tested under Wine. The native window and dialogs still need testing on Windows.
+
 ![JustRite workspace with PDF tools and editable boards](docs/workspace.png)
 
 ## Windows desktop
