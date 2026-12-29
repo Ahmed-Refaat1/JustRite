@@ -460,6 +460,10 @@ pub fn render_pdf(
     } else {
         source.to_owned()
     };
+    #[cfg(unix)]
+    if tools::executable("pdftoppm").is_none() {
+        return portable_pdf(&path, index, edge);
+    }
     let n = (index + 1).to_string();
     tools::run(
         work.path(),
@@ -479,6 +483,47 @@ pub fn render_pdf(
         ],
     )?;
     Ok(fs::read(work.path().join("page.png"))?)
+}
+
+// A relocated Unix package can render pages without installing extra tools.
+#[cfg(unix)]
+fn portable_pdf(path: &Path, index: usize, edge: u32) -> Result<Vec<u8>> {
+    use hayro::{hayro_syntax::Pdf, vello_cpu::color::palette::css::WHITE};
+    let doc = Pdf::new(fs::read(path)?).map_err(|e| anyhow::anyhow!("Cannot open PDF: {e:?}"))?;
+    let page = doc.pages().get(index).context("Missing PDF page")?;
+    let (width, height) = page.render_dimensions();
+    ensure!(
+        width.is_finite() && height.is_finite() && width > 0. && height > 0.,
+        "Invalid PDF page dimensions"
+    );
+    let scale = edge.clamp(1, 4096) as f32 / width.max(height);
+    let image = hayro::render(
+        page,
+        &hayro::RenderCache::new(),
+        &Default::default(),
+        &Default::default(),
+        &hayro::PixmapSettings {
+            x_scale: scale,
+            y_scale: scale,
+            bg_color: WHITE,
+        },
+    );
+    image
+        .into_png()
+        .map_err(|e| anyhow::anyhow!("PDF preview failed: {e:?}"))
+}
+
+#[cfg(all(unix, test))]
+#[test]
+fn portable_renderer_needs_no_external_process() -> Result<()> {
+    let work = tempfile::tempdir()?;
+    let path = work.path().join("Slide 1.pdf");
+    fs::write(&path, pdf::sample("Notes.pdf")?)?;
+    let img = image::load_from_memory(&portable_pdf(&path, 0, 600)?)?.into_rgb8();
+    ensure!((599..=601).contains(&img.height().max(img.width())));
+    ensure!(img.pixels().any(|p| p.0[0] < 180));
+    ensure!(portable_pdf(&path, usize::MAX, 300).is_err());
+    Ok(())
 }
 
 // For large PDFs let Poppler inspect just the page tree. This avoids loading

@@ -1,6 +1,6 @@
 [package]
 name = "justrite"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "Native desktop whiteboard, PDF editor and PowerPoint presenter"
 
@@ -15,9 +15,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 zip = { version = "4", default-features = false, features = ["deflate"] }
 wait-timeout = "0.2"
 similar = "2.7"
-openssl = "0.10"
+openssl = { version = "0.10", features = ["vendored"] }
 
-eframe = { version = "0.32.3", default-features = false, features = ["glow","x11","default_fonts"] }
+eframe = { version = "0.32.3", default-features = false, features = ["glow","x11","wayland","default_fonts"] }
 egui = {version="0.32.3",features=["serde"]}
 egui-phosphor = {version = "0.10"}
 rfd = {version = "0.15.4"}
@@ -28,13 +28,16 @@ base64 = {version = "0.22"}
 ureq = {version = "3.6", default-features=false,features=["rustls"]}
 rustls-native-certs = "0.8"
 semver = "1"
+url = "2"
 
 [profile.dev]
 debug = 0
 
-[target.'cfg(windows)'.dependencies]
-openssl = { version = "0.10", features = ["vendored"] }
-url = "2"
+[target.'cfg(unix)'.dependencies]
+hayro = "0.10"
+
+[profile.release]
+strip = "symbols"
 
 [build-dependencies]
 embed-resource = "3"

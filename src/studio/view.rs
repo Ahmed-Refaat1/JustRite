@@ -98,6 +98,13 @@ fn card(ui: &Ui, r: Rect, s: Style) {
         StrokeKind::Inside,
     );
 }
+fn shortcut(hint: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(target_os = "macos") && hint.contains("Ctrl") {
+        hint.replace("Ctrl", "Cmd").into()
+    } else {
+        hint.into()
+    }
+}
 fn tap(ui: &mut Ui, r: Rect, help: &str) -> egui::Response {
     ui.interact(
         r,
@@ -105,7 +112,7 @@ fn tap(ui: &mut Ui, r: Rect, help: &str) -> egui::Response {
         Sense::click(),
     )
     .on_hover_cursor(CursorIcon::PointingHand)
-    .on_hover_text(help)
+    .on_hover_text(shortcut(help).as_ref())
 }
 fn icon(ui: &mut Ui, s: Style, r: Rect, text: &str, hint: &str, active: bool) -> bool {
     let b = tap(ui, r, hint);
@@ -1080,7 +1087,7 @@ impl Studio {
                             self.pointer_down(world(pos, self.center, self.zoom), false);
                         }
                         release = true;
-                        self.end();
+                        self.end(allowed(pos) && !ui.input(|i| i.modifiers.alt));
                         self.stroke_force = 0.;
                     }
                     _ => {}
@@ -1234,6 +1241,53 @@ impl Studio {
             };
             ink::pen(ui.painter(), p, rgb(color), self.tool == "Highlight");
         }
+        // Preview exactly which connector the drop will affect. Alt bypasses snapping.
+        if let Some(p) = cursor.filter(|p| allowed(*p))
+            && !ui.input(|i| i.modifiers.alt)
+            && self.panel.is_empty()
+        {
+            let hit = if let Some(idx) = self.place.filter(|&i| LIBRARY[i].name != "Frame") {
+                let pos = self.center + (p - screen_center) / self.zoom;
+                connect::target(
+                    self.items(),
+                    0,
+                    Rect::from_center_size(pos, vec2(146., 96.) / self.zoom),
+                    self.zoom,
+                )
+            } else {
+                self.drop_target().map(|(_, target)| target)
+            };
+            if let Some(target) = hit {
+                let arrow = &self.items()[target.line];
+                let (a, b) = arrow.endpoints(self.items());
+                let (a, b) = (screen(a), screen(b));
+                let glow = Stroke::new(5., s.accent.gamma_multiply(0.6));
+                let paint = painter.with_clip_rect(clip);
+                if arrow.kind == "Elbow" {
+                    let bend = pos2(b.x, a.y);
+                    paint.line_segment([a, bend], glow);
+                    paint.line_segment([bend, b], glow);
+                } else {
+                    paint.line_segment([a, b], glow);
+                }
+                paint.circle(screen(target.point), 6., s.sheet, Stroke::new(2., s.accent));
+                let tip = if target.join == connect::Join::Split {
+                    "Insert on connector"
+                } else {
+                    "Connect endpoint"
+                };
+                let badge =
+                    Rect::from_center_size(screen(target.point) - vec2(0., 65.), vec2(144., 26.));
+                paint.rect_filled(badge, 7., s.accent);
+                paint.text(
+                    badge.center(),
+                    Align2::CENTER_CENTER,
+                    tip,
+                    FontId::proportional(12.),
+                    Color32::WHITE,
+                );
+            }
+        }
         if let (Some(idx), Some(p)) = (self.place, cursor) {
             if let Some(tex) = self.palette.get(&idx) {
                 picture(ui, tex, Rect::from_center_size(p, vec2(100., 66.)));
@@ -1322,6 +1376,7 @@ impl Studio {
                             ("Space + drag", "Pan"),
                             ("Double-click", "Edit a label"),
                             ("Right-click", "Object options"),
+                            ("Alt + drop", "Place without connecting"),
                             ("Ctrl + E", "Edit existing text"),
                             ("F5 / Shift + F5", "Present from start / here"),
                             ("F11 / Esc", "Full screen / return"),
@@ -1329,7 +1384,9 @@ impl Studio {
                             ui.horizontal(|u| {
                                 u.add_sized(
                                     vec2(150., 20.),
-                                    egui::Label::new(egui::RichText::new(k).strong()),
+                                    egui::Label::new(
+                                        egui::RichText::new(shortcut(k).as_ref()).strong(),
+                                    ),
                                 );
                                 u.label(v);
                             });

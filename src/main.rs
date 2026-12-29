@@ -5,7 +5,10 @@ mod studio;
 mod tools;
 
 fn main() {
-    let file = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    let file = std::env::args_os()
+        .skip(1)
+        .find(|arg| !cfg!(target_os = "macos") || !arg.to_string_lossy().starts_with("-psn_"))
+        .map(std::path::PathBuf::from);
     if file.as_deref() == Some(std::path::Path::new("--check-updates")) {
         let result = studio::check_report();
         let msg = match &result {
@@ -23,6 +26,8 @@ fn main() {
         println!("{msg}");
         std::process::exit(if res.is_ok() { 0 } else { 1 })
     }
+    // Resolve paths before a PDF helper switches to its private working directory.
+    let file = file.map(|p| std::path::absolute(&p).unwrap_or(p));
     let img = image::load_from_memory(include_bytes!("../desktop/justrite.png"))
         .unwrap()
         .into_rgba8();

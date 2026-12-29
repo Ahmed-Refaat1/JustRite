@@ -209,8 +209,8 @@ impl Studio {
             self.home.choose("Home");
         }
         let open = rect(16., 84., w - 32., 43.);
-        let response =
-            action(ui, open, "choose file").on_hover_text("Open a document or board   Ctrl+O");
+        let response = action(ui, open, "choose file")
+            .on_hover_text(super::shortcut("Open a document or board   Ctrl+O").as_ref());
         ui.painter().rect_filled(
             open,
             11,
@@ -241,7 +241,7 @@ impl Studio {
                 ui,
                 open.right_center() - vec2(13., 0.),
                 Align2::RIGHT_CENTER,
-                "Ctrl O",
+                super::shortcut("Ctrl O").as_ref(),
                 11.,
                 rgb(0xd8e6ff),
             );
@@ -410,7 +410,7 @@ impl Studio {
                 ui,
                 key.center(),
                 Align2::CENTER_CENTER,
-                "Ctrl K",
+                super::shortcut("Ctrl K").as_ref(),
                 11.,
                 s.muted,
             );

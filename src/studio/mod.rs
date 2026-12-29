@@ -1,3 +1,4 @@
+mod connect;
 mod content;
 mod drawing;
 mod files;
@@ -27,7 +28,7 @@ enum Drag {
     #[default]
     None,
     Pan,
-    Move(usize),
+    Move(usize, Pos2),
     Resize(usize),
     Draw(usize),
     Erase,
@@ -116,17 +117,23 @@ fn texture(ctx: &Context, name: &str, bytes: &[u8]) -> Result<TextureHandle> {
     ))
 }
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("JUSTRITE_DATA")
+    use std::env;
+    if let Some(path) = env::var_os("JUSTRITE_DATA").filter(|s| !s.is_empty()) {
+        return PathBuf::from(path);
+    }
+    let home = || env::home_dir().unwrap_or_default();
+    #[cfg(target_os = "macos")]
+    let base = home().join("Library/Application Support");
+    #[cfg(windows)]
+    let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let base = std::env::var_os("LOCALAPPDATA")
-                .or_else(|| std::env::var_os("XDG_DATA_HOME"))
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-                });
-            base.join("JustRite/Studio")
-        })
+        .unwrap_or_else(|| home().join("AppData/Local"));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let base = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| home().join(".local/share"));
+    base.join("JustRite/Studio")
 }
 impl Studio {
     pub fn new(ctx: &Context, path: Option<PathBuf>) -> Result<Self> {
@@ -561,7 +568,7 @@ impl Studio {
             self.selection = self.hit(p);
             if let Some(k) = self.selection {
                 self.checkpoint();
-                self.drag = Drag::Move(k);
+                self.drag = Drag::Move(k, self.items()[k].a);
             }
             return;
         }
@@ -609,7 +616,7 @@ impl Studio {
                 self.redraw = true;
                 return;
             }
-            Drag::Move(i) => {
+            Drag::Move(i, _) => {
                 if delta.length_sq() == 0. {
                     return;
                 }
@@ -667,12 +674,26 @@ impl Studio {
         }
         self.change();
     }
-    fn end(&mut self) {
+    fn drop_target(&self) -> Option<(usize, connect::Target)> {
+        let k = match self.drag {
+            Drag::Draw(k) => k,
+            Drag::Move(k, start) if self.items().get(k)?.a.distance(start) * self.zoom > 2. => k,
+            _ => return None,
+        };
+        let item = self.items().get(k)?;
+        if shapes::symbol(&item.kind).is_none() || item.kind == "Frame" {
+            return None;
+        }
+        connect::target(self.items(), item.id, item.rect(), self.zoom).map(|hit| (k, hit))
+    }
+    fn end(&mut self, attach: bool) {
+        let mut default_size = false;
         if let Drag::Draw(k) = self.drag {
             let zoom = self.zoom;
             let item = &mut self.items_mut()[k];
             if !item.free() {
                 if item.a.distance(item.b) * zoom < 7. {
+                    default_size = true;
                     let size = match item.kind.as_str() {
                         "Text" => vec2(190., 28.),
                         "Note" => vec2(165., 130.),
@@ -698,6 +719,12 @@ impl Studio {
                 }
                 self.change();
             }
+        }
+        if attach && let Some((node, hit)) = self.drop_target() {
+            let next = self.id();
+            let zoom = self.zoom;
+            hit.connect(self.items_mut(), node, default_size, zoom, next);
+            self.change();
         }
         self.drag = Drag::None;
     }

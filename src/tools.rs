@@ -235,21 +235,42 @@ fn missing(program: &str) -> String {
     };
     format!("This tool needs {app}. Install it on this PC, then reopen JustRite.")
 }
-#[cfg(not(windows))]
+#[cfg(unix)]
+pub(crate) fn executable(program: &str) -> Option<PathBuf> {
+    use std::{env, os::unix::fs::PermissionsExt};
+    // Finder and desktop launchers often have a shorter PATH than a terminal.
+    // Never load a helper from the document directory or a relative PATH entry.
+    let path = env::var_os("PATH").unwrap_or_default();
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "macos")]
+    dirs.extend([
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/opt/local/bin"),
+        PathBuf::from("/Applications/LibreOffice.app/Contents/MacOS"),
+    ]);
+    dirs.extend(env::split_paths(&path).filter(|p| p.is_absolute()));
+    dirs.extend([
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/usr/bin"),
+        PathBuf::from("/bin"),
+    ]);
+    dirs.into_iter().map(|dir| dir.join(program)).find(|p| {
+        p.metadata()
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    })
+}
+#[cfg(unix)]
 fn missing(program: &str) -> String {
-    format!("{program} is required for this tool. Install it and restart JustRite.")
+    let package = match program {
+        "soffice" => "LibreOffice",
+        "gs" => "Ghostscript",
+        "tesseract" => "Tesseract OCR",
+        p if p.starts_with("pdf") => "Poppler utilities",
+        other => other,
+    };
+    format!("This tool needs {package} ({program}). Install it and reopen JustRite.")
 }
 pub(crate) fn run(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
-    #[cfg(not(windows))]
-    let exe = {
-        let path = Path::new(".bin").join(program);
-        if path.is_file() {
-            path.canonicalize()?
-        } else {
-            PathBuf::from(program)
-        }
-    };
-    #[cfg(windows)]
     let exe = executable(program).with_context(|| missing(program))?;
     let mut command = Command::new(&exe);
     #[cfg(windows)]
@@ -565,7 +586,6 @@ impl Step {
                     &[src, "--overlay", &paths[1], "--repeat=1-z", "--", dest],
                 )?;
             }
-            #[cfg(windows)]
             "compress" | "repair" if executable("gs").is_none() => {
                 let quality = match string("quality") {
                     "low" => "--jpeg-quality=40",
@@ -800,14 +820,11 @@ impl Step {
                     )?;
                     source = "source.rtf";
                 }
-                #[cfg(windows)]
                 let profile = format!(
                     "-env:UserInstallation={}",
                     url::Url::from_directory_path(dir.join("profile"))
                         .map_err(|_| anyhow::anyhow!("Invalid temporary profile path"))?
                 );
-                #[cfg(not(windows))]
-                let profile = format!("-env:UserInstallation=file://{}/profile", dir.display());
                 let mut args = vec!["--headless", "--norestore", &profile];
                 if op == "docx" {
                     args.push("--infilter=writer_pdf_import");

@@ -26,6 +26,9 @@ jobs:
             archive: JustRite-Linux-x86_64.tar.gz
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +37,14 @@ jobs:
         run: |
           rustup update stable --no-self-update
           rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target/release
+            target/aarch64-apple-darwin/release
+            target/x86_64-apple-darwin/release
+          key: justrite-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Install Linux test tools
         if: runner.os == 'Linux'
         run: |
@@ -45,7 +56,12 @@ jobs:
           brew install qpdf poppler
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Run desktop tests
-        run: cargo test --locked --workspace
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            cargo test --locked --release --target aarch64-apple-darwin
+          else
+            cargo test --locked --release --workspace
+          fi
       - name: Build and verify the archive
         run: make ${{ matrix.build }}
       - uses: actions/upload-artifact@v4

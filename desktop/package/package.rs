@@ -1,4 +1,5 @@
-//! Host-side packager. The Windows application has no build tool dependencies.
+//! Host-side packager for the desktop distributions.
+mod portable;
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use std::{
@@ -334,6 +335,11 @@ fn main() -> Result<()> {
         .parent()
         .unwrap();
     env::set_current_dir(root)?;
+    if let Some(platform) = env::args().nth(1)
+        && platform != "windows"
+    {
+        return portable::package(root, &platform);
+    }
     let out = root.join("target/windows");
     fs::create_dir_all(&out)?;
     let cache = env::var_os("JUSTRITE_BUNDLES")

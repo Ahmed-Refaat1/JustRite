@@ -1,4 +1,4 @@
-JustRite 0.4.0 for Windows 10 and 11 (x64)
+JustRite 0.5.0 for Windows 10 and 11 (x64)
 
 In setup, choose a writable folder on any drive, then click Install. The
 installer remembers the folder for upgrades. Close JustRite before setup.

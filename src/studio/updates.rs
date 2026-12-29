@@ -1,7 +1,7 @@
 //! Only GitHub's release API supplies versions and checksums. Never run a
 //! command from release notes or construct a download URL from arbitrary text.
 use super::{Studio, files::atomic};
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::Deserialize;
 use std::{
@@ -16,7 +16,26 @@ use std::{
     time::Duration,
 };
 const REPO: &str = "Ahmed-Refaat1/JustRite";
-const SETUP: &str = "JustRite-Setup-x64.exe";
+// Only fixed filenames for the running platform are eligible for download.
+#[cfg(windows)]
+const PLATFORM: (&str, &str, &str, &[u8]) =
+    ("Windows x64", "JustRite-Setup-x64.exe", "windows", b"MZ");
+#[cfg(target_os = "macos")]
+const PLATFORM: (&str, &str, &str, &[u8]) = (
+    "macOS Universal",
+    "JustRite-macOS-universal.zip",
+    "portable",
+    b"PK",
+);
+#[cfg(target_os = "linux")]
+const PLATFORM: (&str, &str, &str, &[u8]) = ("Linux", "", "portable", b"\x1f\x8b");
+fn filename() -> String {
+    if cfg!(target_os = "linux") {
+        format!("JustRite-Linux-{}.tar.gz", std::env::consts::ARCH)
+    } else {
+        PLATFORM.1.to_owned()
+    }
+}
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const MAX_FILE: u64 = 160 * 1024 * 1024;
 
@@ -42,14 +61,16 @@ struct Build {
 }
 impl Build {
     fn url(&self) -> String {
+        let name = filename();
+        let branch = PLATFORM.2;
         if self.asset {
             format!(
-                "https://github.com/{REPO}/releases/download/v{}/{SETUP}",
+                "https://github.com/{REPO}/releases/download/v{}/{name}",
                 self.version
             )
         } else {
             format!(
-                "https://raw.githubusercontent.com/{REPO}/refs/heads/windows-v{}/{SETUP}",
+                "https://raw.githubusercontent.com/{REPO}/refs/heads/{branch}-v{}/{name}",
                 self.version
             )
         }
@@ -59,6 +80,8 @@ fn digest(s: &str) -> Option<String> {
     (s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_ascii_lowercase())
 }
 fn latest(data: &[u8]) -> Result<Build> {
+    let name = filename();
+    let prefix = format!("{name} SHA256 ");
     let releases: Vec<Release> = serde_json::from_slice(data)?;
     releases
         .into_iter()
@@ -68,15 +91,19 @@ fn latest(data: &[u8]) -> Result<Build> {
             if !version.build.is_empty() {
                 return None;
             }
-            let asset = r.assets.iter().find(|a| a.name == SETUP);
+            let asset = r.assets.iter().find(|a| a.name == name);
             let hash = asset
                 .and_then(|a| a.digest.as_deref()?.strip_prefix("sha256:"))
                 .and_then(digest)
                 .or_else(|| {
-                    r.body.as_deref()?.lines().find_map(|line| {
-                        digest(line.strip_prefix("JustRite-Setup-x64.exe SHA256 ")?.trim())
-                    })
+                    r.body
+                        .as_deref()?
+                        .lines()
+                        .find_map(|line| digest(line.strip_prefix(&prefix)?.trim()))
                 });
+            if asset.is_none() && hash.is_none() {
+                return None;
+            }
             Some(Build {
                 version,
                 hash,
@@ -84,7 +111,7 @@ fn latest(data: &[u8]) -> Result<Build> {
             })
         })
         .max_by(|a, b| a.version.cmp(&b.version))
-        .context("No numbered Windows releases were found on GitHub.")
+        .context("No verified release for this platform was found on GitHub.")
 }
 fn client(seconds: u64) -> ureq::Agent {
     // Use the system's trusted roots with rustls verification. No private
@@ -125,7 +152,7 @@ fn check() -> Result<Build> {
 pub fn check_report() -> Result<String> {
     let build = check()?;
     Ok(format!(
-        "Installed {CURRENT}. Newest GitHub release {}. Installer checksum available: {}",
+        "Installed {CURRENT}. Newest GitHub release {}. Package checksum available: {}",
         build.version,
         build.hash.is_some()
     ))
@@ -149,7 +176,7 @@ fn stream_verified(
         size += n as u64;
         ensure!(
             size <= MAX_FILE,
-            "The installer exceeds the allowed download size."
+            "The package exceeds the allowed download size."
         );
         if header.len() < 2 {
             header.extend(data.iter().take(2 - header.len()).copied());
@@ -159,8 +186,8 @@ fn stream_verified(
         progress.store(size, Ordering::Relaxed);
     }
     ensure!(
-        header == b"MZ",
-        "GitHub did not return a Windows executable."
+        header == PLATFORM.3,
+        "GitHub returned the wrong package type."
     );
     let hash = sha
         .finish()
@@ -169,7 +196,7 @@ fn stream_verified(
         .collect::<String>();
     ensure!(
         hash == expected,
-        "The installer checksum did not match the release. The file was discarded."
+        "The package checksum did not match the release. The file was discarded."
     );
     output.flush()?;
     Ok(())
@@ -178,15 +205,15 @@ fn download(build: &Build, progress: &AtomicU64) -> Result<tempfile::TempPath> {
     let hash = build
         .hash
         .as_deref()
-        .context("This release has no approved installer checksum.")?;
+        .context("This release has no approved package checksum.")?;
     let response = client(360)
         .get(build.url())
         .call()
-        .context("Could not download the installer")?;
+        .context("Could not download the update")?;
     ensure!(response.status() == 200, "Unexpected download response");
     let mut tmp = tempfile::Builder::new()
-        .prefix("JustRite-Setup-")
-        .suffix(".exe")
+        .prefix("JustRite-Update-")
+        .suffix(if cfg!(windows) { ".exe" } else { ".part" })
         .tempfile()?;
     stream_verified(response.into_body().into_reader(), &mut tmp, hash, progress)?;
     tmp.as_file().sync_all()?;
@@ -200,6 +227,8 @@ enum State {
     Downloading,
     Ready(Build, tempfile::TempPath),
     Failed(String),
+    #[cfg(unix)]
+    Saved(PathBuf),
 }
 pub struct Updater {
     state: State,
@@ -272,9 +301,27 @@ impl Updater {
             _ => None,
         }
     }
+    #[cfg(unix)]
+    fn save_archive(&self, dest: &Path) -> Result<()> {
+        let State::Ready(build, tmp) = &self.state else {
+            anyhow::bail!("Download the update first")
+        };
+        let mut out =
+            tempfile::NamedTempFile::new_in(dest.parent().context("Select a destination folder")?)?;
+        stream_verified(
+            fs::File::open(tmp)?,
+            &mut out,
+            build.hash.as_deref().context("Missing checksum")?,
+            &self.progress,
+        )?;
+        out.as_file().sync_all()?;
+        out.persist(dest)?;
+        Ok(())
+    }
+    #[cfg(windows)]
     fn launch(&mut self) -> Result<()> {
         let State::Ready(build, tmp) = &self.state else {
-            bail!("Download the update first")
+            anyhow::bail!("Download the update first")
         };
         ensure!(
             build.version > Version::parse(CURRENT)?,
@@ -305,11 +352,11 @@ impl Studio {
         let updater = &mut self.updater;
         let ctx = ui.ctx().clone();
         ui.label(
-            egui::RichText::new(format!("JustRite {CURRENT}   ·   Windows x64"))
+            egui::RichText::new(format!("JustRite {CURRENT}   ·   {}", PLATFORM.0))
                 .strong()
                 .size(16.),
         );
-        ui.label("GitHub releases from Ahmed-Refaat1/JustRite, including previews. Your documents stay on this PC.");
+        ui.label("GitHub releases from Ahmed-Refaat1/JustRite, including previews. Documents stay on this computer.");
         ui.separator();
         if ui
             .checkbox(&mut updater.auto, "Check at startup once a day")
@@ -337,6 +384,10 @@ impl Studio {
             State::Current => {
                 ui.label("You have the latest version.");
             }
+            #[cfg(unix)]
+            State::Saved(path) => {
+                ui.label(format!("Verified archive saved to {}. Quit JustRite and extract the new copy to your preferred folder.", path.display()));
+            }
             State::Failed(reason) => {
                 ui.colored_label(egui::Color32::from_rgb(231, 100, 96), reason);
             }
@@ -354,7 +405,7 @@ impl Studio {
                         });
                     }
                 } else {
-                    ui.label("The release has no installer checksum. Automatic installation is disabled for this version.");
+                    ui.label("The release has no package checksum. Automatic installation is disabled for this version.");
                 }
             }
             State::Downloading => {
@@ -369,17 +420,33 @@ impl Studio {
                     "Version {} passed its SHA-256 check.",
                     build.version
                 ));
-                ui.label("JustRite will save your draft, open Windows setup and close. Confirm the folder in setup. Portable users can install a separate copy.");
-                if ui.button("Install update and close JustRite").clicked() {
-                    if self.dirty.is_some() && !self.save() {
-                        return false;
+                #[cfg(unix)]
+                {
+                    ui.label("Save the portable archive, quit JustRite and extract it. Your projects stay in your user profile.");
+                    if ui.button("Save verified update…").clicked()
+                        && let Some(dest) =
+                            rfd::FileDialog::new().set_file_name(filename()).save_file()
+                    {
+                        self.updater.state = match self.updater.save_archive(&dest) {
+                            Ok(()) => State::Saved(dest),
+                            Err(e) => State::Failed(format!("{e:#}")),
+                        };
                     }
-                    match self.updater.launch() {
-                        Ok(()) => {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                            return true;
+                }
+                #[cfg(windows)]
+                {
+                    ui.label("JustRite will save your draft, open Windows setup and close. Confirm the folder in setup. Portable users can install a separate copy.");
+                    if ui.button("Install update and close JustRite").clicked() {
+                        if self.dirty.is_some() && !self.save() {
+                            return false;
                         }
-                        Err(e) => self.updater.state = State::Failed(format!("{e:#}")),
+                        match self.updater.launch() {
+                            Ok(()) => {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                return true;
+                            }
+                            Err(e) => self.updater.state = State::Failed(format!("{e:#}")),
+                        }
                     }
                 }
             }
@@ -405,39 +472,50 @@ mod tests {
     fn versions_are_numeric_and_drafts_are_never_offered() -> Result<()> {
         let hash = "b".repeat(64);
         let data = serde_json::json!([
-            {"tag_name":"v0.9.9", "draft":false},
+            {"tag_name":"v0.9.9", "draft":false, "body":format!("{} SHA256 {hash}",filename())},
+            {"tag_name":"v5.0.0", "draft":false, "assets":[{"name":"Wrong-platform.zip","digest":format!("sha256:{hash}")}]},
             {"tag_name":"v2.0.0","draft":true},
             {"tag_name":"v1.2.0/bad","draft":false},
             {"tag_name":"v0.10.2","draft":false,"prerelease":true,
-            "body":format!("JustRite-Setup-x64.exe SHA256 {hash}\r\nMore")}
+            "body":format!("{} SHA256 {hash}\r\nMore",filename())}
         ]);
         let build = latest(&serde_json::to_vec(&data)?)?;
         assert_eq!(build.version, Version::new(0, 10, 2));
         assert_eq!(build.hash.as_ref(), Some(&hash));
         assert_eq!(
             build.url(),
-            "https://raw.githubusercontent.com/Ahmed-Refaat1/JustRite/refs/heads/windows-v0.10.2/JustRite-Setup-x64.exe"
+            format!(
+                "https://raw.githubusercontent.com/Ahmed-Refaat1/JustRite/refs/heads/{}-v0.10.2/{}",
+                PLATFORM.2,
+                filename()
+            )
         );
         Ok(())
     }
     #[test]
     fn asset_and_checksum_must_match_the_expected_name() -> Result<()> {
         let data = serde_json::json!([{"tag_name":"v0.5.0","draft":false,
-            "assets":[{"name":SETUP,"digest":format!("sha256:{}","a".repeat(64)),"browser_download_url":"https://invalid.example/untrusted"}]}]);
+            "assets":[{"name":filename(),"digest":format!("sha256:{}","a".repeat(64)),"browser_download_url":"https://invalid.example/untrusted"}]}]);
         let build = latest(&serde_json::to_vec(&data)?)?;
         assert!(build.hash.is_some());
         assert_eq!(
             build.url(),
-            "https://github.com/Ahmed-Refaat1/JustRite/releases/download/v0.5.0/JustRite-Setup-x64.exe"
+            format!(
+                "https://github.com/Ahmed-Refaat1/JustRite/releases/download/v0.5.0/{}",
+                filename()
+            )
         );
-        let unsigned=latest(br#"[{"tag_name":"v0.9.1","draft":false,"body":"JustRite-Setup-x64.exe SHA256 wrong"}]"#)?;
+        let unsigned = latest(&serde_json::to_vec(
+            &serde_json::json!([{"tag_name":"v0.9.1","draft":false,
+            "assets":[{"name":filename()}], "body":format!("{} SHA256 wrong",filename())}]),
+        )?)?;
         assert!(download(&unsigned, &AtomicU64::new(0)).is_err());
         Ok(())
     }
     #[test]
     fn checksum_blocks_incomplete_or_invalid_downloads() -> Result<()> {
-        let data = b"MZ test placeholder";
-        let hash = openssl::sha::sha256(data)
+        let data = [PLATFORM.3, b" test placeholder"].concat();
+        let hash = openssl::sha::sha256(&data)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>();
@@ -451,7 +529,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    #[ignore = "downloads and checks the latest live installer without running it"]
+    #[ignore = "downloads and checks the latest live package without running it"]
     fn published_installer() -> Result<()> {
         let build = check()?;
         let bytes = AtomicU64::new(0);
