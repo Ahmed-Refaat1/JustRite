@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 210" fill="none">
+<defs>
+ <linearGradient id="back" x2=".2" y2="1"><stop stop-color="#82ABFF"/><stop offset="1" stop-color="#4F81FE"/></linearGradient>
+ <linearGradient id="front" x2=".6" y2="1"><stop stop-color="#FFF"/><stop offset="1" stop-color="#F4F8FF"/></linearGradient>
+ <linearGradient id="label" x2="0" y2="1"><stop stop-color="#FF6562"/><stop offset="1" stop-color="#FF4449"/></linearGradient>
+</defs>
+<path d="M-12 170c48 8 85-30 56-39-28-8-35 54 61 36m76-75c31 60 86 41 103-13" stroke="#6998FE" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 7"/>
+<g stroke="#172C60" stroke-linejoin="round" stroke-width="2.6" stroke-linecap="round">
+ <g transform="rotate(-11 133 109)">
+ <rect x="78" y="41" width="108" height="139" rx="10" fill="#245CE8"/>
+ <rect x="74" y="37" width="108" height="139" rx="9" fill="url(#back)"/>
+ <path d="M82 59V48q0-3 3-3h33" stroke="#B3D3FF" stroke-width="3"/>
+ </g>
+ <g transform="rotate(12 143 103)">
+ <path d="M101 35h73l32 32v106q0 9-9 9H101q-9 0-9-9V44q0-9 9-9Z" fill="#B4CBFF"/>
+ <path d="M97 31h73l32 32v106q0 9-9 9H97q-9 0-9-9V40q0-9 9-9Z" fill="url(#front)"/>
+ <path d="M170 31v25q0 7 7 7h25z" fill="#A8C4FF"/>
+ <path d="M110 61h26" stroke="#487EFF" stroke-width="8"/>
+ <path d="M109 83h70m-70 14h70m-70 14h51m-51 38h67" stroke="#B4CBFC" stroke-width="6.5"/>
+ <path d="M160 125h18" stroke="#B4CBFC" stroke-width="6.5"/>
+ </g>
+ <g transform="rotate(-8 92 135)">
+ <rect x="55" y="110" width="92" height="51" rx="8" fill="#C93845"/>
+ <rect x="52" y="106" width="92" height="51" rx="8" fill="url(#label)"/>
+ <path d="M59 119v-3q0-3 4-3h15" stroke="#FF9493" stroke-width="2.3"/>
+ <text x="98" y="142" text-anchor="middle" fill="#fff" stroke="none" font-family="Arial,sans-serif" font-size="29" font-weight="900" letter-spacing="1">PDF</text>
+ </g>
+ <path d="M221 25q1 15 15 17-14 1-15 17-2-16-16-17 14-2 16-17Z" fill="#5286FF"/>
+ <path d="M231 151q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11Z" fill="#FFF" stroke-width="2.2"/>
+ <path d="m43 53 8 8M61 32l2 13M28 78l14 1" stroke="#3567E6" stroke-width="3.6"/>
+</g>
+</svg>

@@ -1,0 +1,25 @@
+[package]
+name = "justrite"
+version = "0.1.0"
+edition = "2024"
+description = "Self-hosted PDF toolbox and collaborative whiteboard workspace"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart", "ws"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "set-header", "trace"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+uuid = { version = "1", features = ["v4", "serde"] }
+lopdf = {version = "0.38", default-features = false}
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "tiff"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+wait-timeout = "0.2"
+futures-util = "0.3"
+similar = "2.7"
+openssl = "0.10"
+
+[profile.dev]
+debug = 0
