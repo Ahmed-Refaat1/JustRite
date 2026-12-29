@@ -1,5 +1,6 @@
 mod drawing;
 mod files;
+mod library;
 mod shapes;
 mod slides;
 mod toolbox;
@@ -30,6 +31,8 @@ enum Drag {
 }
 pub struct Studio {
     root: PathBuf,
+    home: view::Home,
+    ink: view::Ink,
     file: File,
     renderer: Renderer,
     tool: String,
@@ -108,8 +111,19 @@ impl Studio {
             .get_mut(&egui::FontFamily::Proportional)
             .unwrap()
             .insert(0, "Inter".into());
+        fonts.font_data.insert(
+            "Inter SemiBold".into(),
+            egui::FontData::from_static(include_bytes!("../../desktop/fonts/Inter-SemiBold.ttf"))
+                .into(),
+        );
+        let mut strong = fonts.families[&egui::FontFamily::Proportional].clone();
+        strong.insert(0, "Inter SemiBold".into());
+        fonts
+            .families
+            .insert(egui::FontFamily::Name("strong".into()), strong);
         egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
         ctx.set_fonts(fonts);
+        view::set_styles(ctx);
         let root = data_dir();
         fs::create_dir_all(&root)?;
         let theme = match fs::read_to_string(root.join("theme")).as_deref() {
@@ -118,18 +132,27 @@ impl Studio {
             _ => ThemePreference::System,
         };
         ctx.set_theme(theme);
-        let recent = files::recent(&root);
+        let mut home = view::Home::new(&root, ctx);
+        let ink = view::Ink::new(&root);
         let mut status = None;
-        let file = match path.or_else(|| recent.first().map(|(_, p)| p.clone())) {
-            Some(path) => File::open(&root, &path).unwrap_or_else(|e| {
-                status = Some((format!("{e:#}"), Instant::now()));
-                File::blank(&root, false)
-            }),
-            None => File::blank(&root, true),
+        let file = match path {
+            Some(path) => match File::open(&root, &path) {
+                Ok(file) => {
+                    home.visible = false;
+                    file
+                }
+                Err(e) => {
+                    status = Some((format!("{e:#}"), Instant::now()));
+                    File::blank(&root, false)
+                }
+            },
+            None => File::blank(&root, false),
         };
         let tool = if file.board() { "Select" } else { "Pencil" }.into();
         let color = if file.board() { INK } else { BLUE };
         Ok(Self {
+            home,
+            ink,
             sidebar: file.board(),
             file,
             root,
@@ -230,16 +253,42 @@ impl Studio {
         self.clear_selection();
         self.change();
     }
+    fn go_home(&mut self) {
+        if self.dirty.is_some() && !self.save() {
+            return;
+        }
+        self.panel.clear();
+        self.clear_selection();
+        self.place = None;
+        self.full = false;
+        self.page_tex = None;
+        self.overlay = None;
+        self.undo.clear();
+        self.redo.clear();
+        self.file = File::blank(&self.root, false);
+        self.home.visible = true;
+        self.status = None;
+        if let Err(e) = self.home.refresh(&self.root) {
+            self.notify(e.to_string())
+        }
+    }
     fn load(&mut self, path: Option<PathBuf>) {
         if self.dirty.is_some() && !self.save() {
             return;
         }
         let f = match path {
             Some(p) => File::open(&self.root, &p),
-            None => Ok(File::blank(&self.root, false)),
+            None => {
+                let mut f = File::blank(&self.root, false);
+                f.project.title = self.home.new_title();
+                Ok(f)
+            }
         };
         match f {
             Ok(f) => {
+                self.home.visible = false;
+                self.status = None;
+                self.full = false;
                 self.file = f;
                 self.tool = if self.file.board() {
                     "Select"
@@ -247,7 +296,9 @@ impl Studio {
                     "Pencil"
                 }
                 .into();
-                self.color = if self.file.board() { INK } else { BLUE };
+                if !self.ink.exact {
+                    self.color = if self.file.board() { INK } else { BLUE };
+                }
                 self.sidebar = self.file.board();
                 self.panel.clear();
                 self.page(self.file.project.page);
@@ -457,6 +508,7 @@ impl Studio {
             return;
         }
         let mut item = Item::new(self.id(), &self.tool, p, p, self.color);
+        item.exact_color = self.ink.exact;
         item.width = self.width / self.zoom.clamp(0.42, 1.4);
         if item.line() {
             item.from = self.anchor(p);
@@ -465,13 +517,13 @@ impl Studio {
             item.append(p, self.stroke_force)
         }
         if self.filled && self.file.board() && shapes::symbol(&self.tool).is_some() {
-            item.fill = drawing::tint(self.color)
+            item.fill = item.tint()
         }
-        if self.tool == "Note" {
+        if self.tool == "Note" && !self.ink.exact {
             item.fill = 0xffedaa;
             item.color = drawing::ORANGE;
         }
-        if self.tool == "Highlight" && self.color == INK {
+        if self.tool == "Highlight" && self.color == INK && !self.ink.exact {
             item.color = 0xffd52d;
         }
         if self.tool == "Redact" {
@@ -587,6 +639,8 @@ impl Studio {
         if key(Key::Escape) {
             if !self.panel.is_empty() {
                 self.panel.clear()
+            } else if self.home.visible {
+                self.home.escape()
             } else if self.full {
                 self.full = false
             } else {
@@ -616,6 +670,19 @@ impl Studio {
             }
             if key(Key::N) {
                 self.load(None)
+            }
+            if key(Key::K) {
+                if !self.home.visible {
+                    self.go_home();
+                }
+                self.home.search_focus = true;
+            }
+            if self.home.visible {
+                return;
+            }
+            if key(Key::W) {
+                self.go_home();
+                return;
             }
             if key(Key::S) {
                 if modifiers.shift {
@@ -648,6 +715,9 @@ impl Studio {
             if key(Key::Num0) {
                 self.fit = true
             }
+            return;
+        }
+        if self.home.visible {
             return;
         }
         if key(Key::Delete) || key(Key::Backspace) {
@@ -693,9 +763,16 @@ impl eframe::App for Studio {
         if ctx.input(|i| i.viewport().close_requested()) && self.dirty.is_some() && !self.save() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
-        if let Some(file) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone()))
+        if self.panel.is_empty()
+            && let Some(file) =
+                ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone()))
         {
             if matches!(ext(&file).as_str(), "png" | "jpeg" | "jpg" | "webp" | "bmp") {
+                if self.home.visible {
+                    self.load(None);
+                    self.center = pos2(540., 340.);
+                    self.zoom = 1.;
+                }
                 if let Err(e) = self.insert_image(&file) {
                     self.notify(e.to_string())
                 }
@@ -717,7 +794,7 @@ impl eframe::App for Studio {
             ctx.request_repaint_after(Duration::from_millis(700));
         }
         self.view(ctx);
-        if self.redraw || self.fit {
+        if !self.home.visible && (self.redraw || self.fit) {
             ctx.request_repaint();
         }
     }

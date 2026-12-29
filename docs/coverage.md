@@ -2,12 +2,14 @@
 
 JustRite runs as a Windows desktop app or a self-hosted workspace. The [tool index](api.md#processing-index) lists the exact processing operations. The catalog has 78 entries, including individual editing modes, a format picker and a workflow builder. The reference for the PDF workflows is the [Stirling-PDF v3.6.2 editor registry](https://github.com/Stirling-Tools/Stirling-PDF/blob/v3.6.2/frontend/src/editor/core/data/useTranslatedToolRegistry.tsx).
 
-## Windows 0.2 desktop
+## Windows 0.3 desktop
 
-The [Windows guide](windows.md) describes the native Rust editor. The PDF processing engine and catalog are shared. The desktop app has its own board, document viewer, shape library, recent files and workflow controls. It can edit individual marks on PDFs and PowerPoint slides in local drafts. It does not implement all of the browser editor or any live sessions.
+The [Windows guide](windows.md) describes the native Rust editor. The PDF processing engine and catalog are shared. The desktop app has its own board, document viewer, shape library, project manager and workflow controls. It can edit individual marks on PDFs and PowerPoint slides in local drafts. It does not implement all of the browser editor or any live sessions.
 
 | Feature | Desktop behavior |
 | --- | --- |
+| Home | Project previews and list, title search, project types, favorites, sorting, templates, Trash, restore and permanent deletion of local drafts |
+| Ink | Pen and highlighter cursors, custom colors from the spectrum, HEX and RGB entry, nine recent colors and recoloring of selected marks |
 | Board | 100 searchable symbols across nine groups, hand-drawn outlines, five starter templates, pressure-aware pencil, marker, text, notes, images, object editing and connected shapes |
 | Saving | Local autosave and editable native files. Board export to PNG, SVG or an image-based PDF. Basic Excalidraw import is approximate. |
 | Documents | Multi-page ink and shapes, text overlays, slide navigation, annotated PDF and PPTX copies. Full-fidelity Office rendering and conversion to native PowerPoint ink are outside this preview. |

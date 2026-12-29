@@ -30,6 +30,7 @@ pub struct File {
     pub project: Project,
     pub dir: PathBuf,
     pub deck: Option<Deck>,
+    persisted: bool,
 }
 pub fn atomic(path: &Path, data: &[u8]) -> Result<()> {
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
@@ -44,18 +45,8 @@ pub fn ext(p: &Path) -> String {
         .to_string_lossy()
         .to_lowercase()
 }
-pub fn recent(root: &Path) -> Vec<(String, PathBuf)> {
+pub fn earlier_projects(root: &Path) -> Vec<(String, PathBuf)> {
     let mut all = vec![];
-    if let Ok(folders) = fs::read_dir(root) {
-        for p in folders.flatten() {
-            let f = p.path().join("project.json");
-            if let Ok(time) = f.metadata().and_then(|m| m.modified()) {
-                let title = fs::read_to_string(p.path().join("title.txt"))
-                    .unwrap_or_else(|_| "Untitled".into());
-                all.push((time, title, f));
-            }
-        }
-    }
     // The previous Windows release kept an index and revision files. Open them
     // as new drafts so that the original workspace is untouched.
     if let Some(old) = root.parent().map(|p| p.join("Workspace"))
@@ -171,6 +162,7 @@ impl File {
             },
             dir: root.join(Uuid::new_v4().to_string()),
             deck: None,
+            persisted: false,
         }
     }
     pub fn source(&self) -> PathBuf {
@@ -227,6 +219,7 @@ impl File {
                     && path.parent().and_then(Path::parent) == Some(root) =>
             {
                 file.dir = path.parent().unwrap().to_path_buf();
+                file.persisted = true;
                 file.project = serde_json::from_slice(&bytes)?;
             }
             "justrite" if bytes.starts_with(b"PK") => {
@@ -292,12 +285,21 @@ impl File {
     pub fn board(&self) -> bool {
         self.project.kind == "board"
     }
-    pub fn save(&self) -> Result<()> {
-        fs::create_dir_all(&self.dir)?;
+    pub fn save(&mut self) -> Result<()> {
+        // A second window may have moved this project to Trash.
+        if self.persisted {
+            ensure!(
+                self.dir.join("project.json").is_file(),
+                "Project moved or deleted. Use Save as to keep this copy."
+            );
+        } else {
+            fs::create_dir_all(&self.dir)?;
+        }
         atomic(
             &self.dir.join("project.json"),
             &serde_json::to_vec(&self.project)?,
         )?;
+        self.persisted = true;
         atomic(&self.dir.join("title.txt"), self.project.title.as_bytes())
     }
     pub fn area(&self, i: usize) -> Rect {

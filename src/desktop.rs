@@ -8,7 +8,7 @@ fn main() {
     let file = std::env::args_os().nth(1).map(std::path::PathBuf::from);
     if file.as_deref() == Some(std::path::Path::new("--self-test")) {
         let res = studio::diagnostics();
-        let msg=match &res{Ok(())=>"PASS - Native board symbols, pencil, PDF and PowerPoint annotations, editable drafts, qpdf and Poppler".to_owned(),Err(e)=>format!("FAIL - {e:#}")};
+        let msg=match &res{Ok(())=>"PASS - Trash and restore, custom ink, board symbols, PDF and PowerPoint annotations, editable drafts, qpdf and Poppler".to_owned(),Err(e)=>format!("FAIL - {e:#}")};
         let _ = std::fs::write(std::env::temp_dir().join("JustRite-diagnostics.txt"), &msg);
         println!("{msg}");
         std::process::exit(if res.is_ok() { 0 } else { 1 })

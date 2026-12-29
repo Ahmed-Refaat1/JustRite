@@ -32,6 +32,12 @@ pub fn tint(c: u32) -> u32 {
         _ => 0xe7edf6,
     }
 }
+fn mix(color: u32, base: u32, percent: u32) -> u32 {
+    [16, 8, 0]
+        .into_iter()
+        .map(|shift| ((((color >> shift) & 255) * percent + base * (100 - percent)) / 100) << shift)
+        .sum()
+}
 pub fn display(c: u32, dark: bool) -> u32 {
     if !dark {
         return c;
@@ -102,6 +108,9 @@ pub struct Item {
     pub a: Pos2,
     pub b: Pos2,
     pub color: u32,
+    /// User-specified RGB is literal even if it equals a theme swatch.
+    #[serde(default)]
+    pub exact_color: bool,
     pub fill: u32,
     pub width: f32,
     #[serde(default)]
@@ -125,6 +134,7 @@ impl Item {
             a,
             b,
             color,
+            exact_color: false,
             fill: 0,
             width: 2.3,
             label: String::new(),
@@ -133,6 +143,13 @@ impl Item {
             from: 0,
             to: 0,
             image: String::new(),
+        }
+    }
+    pub fn tint(&self) -> u32 {
+        if self.exact_color {
+            mix(self.color, 255, 17)
+        } else {
+            tint(self.color)
         }
     }
     pub fn line(&self) -> bool {
@@ -389,7 +406,7 @@ pub fn svg(items: &[Item], area: Rect, dark: bool, white: bool) -> String {
         if !i.visible_rect(items).expand(35.).intersects(area) {
             continue;
         }
-        let c = display(i.color, dark);
+        let c = display(i.color, dark && !i.exact_color);
         let r = i.rect();
         let (x, y, w, h) = (r.min.x, r.min.y, r.width(), r.height());
         let sw = i.width.clamp(0.4, 24.);
@@ -507,7 +524,14 @@ pub fn svg(items: &[Item], area: Rect, dark: bool, white: bool) -> String {
             let fill = if i.fill == 0 {
                 "none".to_string()
             } else {
-                format!("#{:06x}", display(i.fill, dark))
+                format!(
+                    "#{:06x}",
+                    if dark && i.exact_color {
+                        mix(i.color, 20, 22)
+                    } else {
+                        display(i.fill, dark)
+                    }
+                )
             };
             let path = outline(s.path, r, i.id);
             let _ = write!(

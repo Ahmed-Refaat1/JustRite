@@ -2,27 +2,29 @@
 
 JustRite is a native Rust desktop app for drawing diagrams, annotating PDFs and marking up PowerPoint slides on Windows 10 and 11 x64. Open a file, draw on it and save a separate copy. Your local draft keeps strokes and shapes editable.
 
-**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.2.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.2.0)
+**[Download the Windows installer](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-Setup-x64.exe)** · [Portable ZIP](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-Portable-x64.zip) · [Checksums](https://github.com/Ahmed-Refaat1/JustRite/raw/refs/heads/windows-v0.3.0/JustRite-SHA256.txt) · [Release notes](https://github.com/Ahmed-Refaat1/JustRite/releases/tag/v0.3.0)
 
-Version 0.2.0 is an unsigned preview. Windows may show an unknown publisher warning. The Windows interface, file dialogs and sample exports were tested under Wine on Linux. Testing on physical Windows hardware and pressure-sensitive pens is still needed.
+Version 0.3.0 is an unsigned preview. Windows may show an unknown publisher warning. The Windows interface, file dialogs and sample exports were tested under Wine on Linux. Testing on physical Windows hardware and pressure-sensitive pens is still needed.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/native-dark.png">
-  <img alt="JustRite system architecture diagram with a searchable library of 100 hand-drawn symbols" src="docs/native-board.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/projects.png">
+  <img alt="JustRite Home with shortcuts for whiteboards, PDFs and PowerPoint slides" src="docs/home-light.png">
 </picture>
 
 ## Windows desktop
 
 Install the EXE or extract the entire portable archive and run **JustRite.exe**. The app follows Windows light or dark mode by default. You can override it in **Settings**. The desktop interface and drawing engine are written in Rust. No browser, WebView2, Node.js, local server or Office installation is required for the editor.
 
+- **Find your projects** on Home. Press Ctrl+K to search, star your favorites and switch between cards and a list. Use the trash icon to move a local project to Trash. You can restore it or delete it permanently there. Your source documents and exported copies stay on disk.
 - **Sketch** with a pressure-sensitive pencil, highlighter and eraser. Add text, images, shapes and sticky notes. Use Space and drag to pan, or scroll to zoom.
+- **Choose any ink color** from the rainbow swatch. Pick from the spectrum, type a HEX value or enter RGB values. The pen cursor shows the chosen color and the exact point where you draw.
 - **Diagram** with 100 searchable symbols for software architecture, data structures, UML, entity relationships, logic gates, computer architecture and more. Connect shapes with arrows and right-click a connector for relationship styles.
 - **Annotate** a PDF or PPTX with the same tools. Press Ctrl+Shift+S to export. Save an editable `.justrite` file for future changes.
 - **Process PDFs** with the 78-entry toolbox. The packages include qpdf, Poppler and English Tesseract OCR. Some conversions need extra programs.
 
-[Windows guide](docs/windows.md) · [Light theme](docs/native-board.png) · [Dark theme](docs/native-dark.png) · [Feature coverage](docs/coverage.md)
+[Windows guide](docs/windows.md) · [Project library](docs/projects.png) · [Color picker](docs/custom-color.png) · [Light board](docs/native-board.png) · [Dark board](docs/native-dark.png) · [Feature coverage](docs/coverage.md)
 
-![A PowerPoint slide marked with a pencil in JustRite](docs/native-slides.png)
+![A pen cursor at the tip of a custom pink stroke on a PowerPoint slide](docs/pen-cursor.png)
 
 PowerPoint previews approximate complex slides. The exported presentation retains the original slide objects and adds one transparent picture per marked slide. PDF annotations are image overlays. Redaction exports flatten all pages. Keep original documents and review output before sharing.
 

@@ -13,6 +13,8 @@ fn pencil() -> Item {
     let start = pos2(122., 216.);
     let mut ink = Item::new(1, "Pencil", start, start, RED);
     ink.width = 5.;
+    ink.color = 0x9e20b3;
+    ink.exact_color = true;
     for n in 0..=235 {
         let t = n as f32;
         ink.append(pos2(122. + t, 216. + 6. * (t / 32.).sin()), 0.3 + t / 440.);
@@ -35,11 +37,25 @@ pub fn diagnostics() -> Result<()> {
     let mut board = File::blank(root, true);
     board.project.pages[0].push(pencil());
     board.save()?;
+    let mut projects = super::library::entries(root, false)?;
+    ensure!(projects.len() == 1, "Missing board on Home");
+    projects.remove(0).move_to(root, true)?;
+    ensure!(
+        super::library::entries(root, false)?.is_empty(),
+        "Board stayed on Home"
+    );
+    let mut trash = super::library::entries(root, true)?;
+    ensure!(trash.len() == 1, "Board missing in Trash");
+    trash.remove(0).move_to(root, false)?;
     let board2 = File::open(root, &board.dir.join("project.json"))?;
+    ensure!(
+        String::from_utf8(board.export("svg", &r)?)?.contains("#9e20b3"),
+        "Custom ink missing from SVG"
+    );
     ensure!(
         board2.project.pages[0]
             .last()
-            .is_some_and(|i| i.pressure.len() == 236),
+            .is_some_and(|i| i.pressure.len() == 236 && i.exact_color && i.color == 0x9e20b3),
         "Lost pencil pressure"
     );
     let png = board.export("png", &r)?;
@@ -101,6 +117,22 @@ mod tests {
         diagnostics()
     }
     #[test]
+    fn exact_rgb_is_independent_of_theme_and_old_drafts_still_open() -> Result<()> {
+        let mut pen = pencil();
+        for value in [0, 0xffffff, drawing::INK, RED, 0x12cfaf] {
+            pen.color = value;
+            let items = std::slice::from_ref(&pen);
+            for dark in [false, true] {
+                let svg = drawing::svg(items, drawing::bounds(items), dark, false);
+                assert!(svg.contains(&format!("#{value:06x}")));
+            }
+        }
+        let mut old = serde_json::to_value(&pen)?;
+        old.as_object_mut().unwrap().remove("exact_color");
+        assert!(!serde_json::from_value::<Item>(old)?.exact_color);
+        Ok(())
+    }
+    #[test]
     fn connectors_follow_nodes_and_escape_labels() {
         let mut a = Item::new(1, "Server", pos2(0., 0.), pos2(60., 50.), RED);
         a.label = "A & B <left>".into();
@@ -153,7 +185,7 @@ mod tests {
             br#"{"title":"bad","kind":"board","page":5,"pages":[[]],"sizes":[[42,42]]}"#,
         )?;
         assert!(File::open(root, &src).is_err());
-        assert!(super::super::files::recent(root).is_empty());
+        assert!(super::super::library::entries(root, false)?.is_empty());
         Ok(())
     }
     #[test]

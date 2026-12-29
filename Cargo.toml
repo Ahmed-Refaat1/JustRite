@@ -1,6 +1,6 @@
 [package]
 name = "justrite"
-version = "0.2.0"
+version = "0.3.0"
 default-run = "justrite"
 edition = "2024"
 description = "Desktop and self-hosted PDF toolbox and whiteboard workspace"

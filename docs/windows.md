@@ -9,9 +9,30 @@ Use 64-bit Windows 10 or 11 with a current OpenGL graphics driver. These preview
 
 The native editor uses Rust with egui, eframe and resvg. The Windows package has no JavaScript client, browser runtime or local HTTP service. It comes with fonts, an icon set and separate PDF processing utilities. PowerPoint preview and annotation work without installing Office.
 
+## Manage projects
+
+JustRite starts on **Home** unless you open a file directly. Start a new board, annotate a PDF or open a presentation from the three shortcuts. Click the house or the JustRite logo, or press **Ctrl+W**, to return to the library.
+
+![Home showing previews of a presentation, a PDF and a whiteboard](projects.png)
+
+- Press **Ctrl+K** to search by title. Choose a project type in the sidebar to narrow the results. Switch between previews and a list or sort by name and last edit.
+- Click a star on a card or row to keep that project in **Starred**.
+- Click the trash icon on a project and confirm **Move to Trash**. The project and its annotations stay together in the local **Trash**.
+- In **Trash**, click the curved arrow to restore the project. To remove it for good, click the trash icon and confirm **Delete permanently**. This removes the local draft, its cached pages and its imported copy. Original files and separately saved exports stay on disk.
+
+[Light Home](home-light.png) · [Dark Home](home-dark.png)
+
+## Choose an ink color
+
+Choose **Pencil** or **Highlighter** and click the rainbow swatch in the bottom toolbar. Drag the hue slider, then pick a shade in the square. You can also enter a HEX value such as `#D20F89` or edit the red, green and blue channels. Click **Use color** to apply it. The same picker can recolor selected marks.
+
+![Custom color picker with a spectrum, HEX field and RGB channels](custom-color.png)
+
+JustRite remembers your last nine custom colors across boards, PDFs and slides. Custom colors keep their selected RGB values when the theme changes. The [pen cursor](pen-cursor.png) shows your current ink, with its tip at the drawing point. The highlighter has a flat tip and translucent ink.
+
 ## Draw a diagram
 
-1. Start with the architecture example, press **Ctrl+N** for a new board, or click the JustRite logo and choose **Templates**. The examples include service architecture, brainstorming, app wireframes, a kanban board and a retrospective.
+1. Choose **Service architecture** on Home, press **Ctrl+N** for a blank board, or open **Templates** in the sidebar. The examples include service architecture, brainstorming, app wireframes, a kanban board and a retrospective.
 2. Open the shapes sidebar and look up a symbol such as cache, gateway, queue, DNS, linked list or flip-flop. Drag it over the canvas or click it, then click the canvas. Drag to specify the size. Hold Shift to constrain dimensions.
 3. Double-click a node to give it a label. Use Shift+Enter for another line. Select **Arrow** and drag from one node to another. Move a node to see the arrow follow it. Right-click the connector to choose an elbow, dashed line, two-way arrow, inheritance, composition, aggregation or one-to-many relationship.
 4. Choose the pencil and a width. Supported input devices supply pressure. Mouse strokes taper at the ends and change weight with movement. The settings menu offers System, Light and Dark appearances. The board adjusts its native palette while slide and page colors stay unchanged.
@@ -32,6 +53,8 @@ The PDF toolbox can take the original PDF or files selected from disk. To use a 
 
 | Keys | Action |
 | --- | --- |
+| Ctrl+K, Ctrl+W | Search projects or return to Home |
+| Ctrl+N, Ctrl+O | Start a board or open a file |
 | V, H | Select or pan |
 | P, M, E | Pencil, highlighter or eraser |
 | R, O, A, L | Rectangle, ellipse, arrow or line |
@@ -45,7 +68,7 @@ The PDF toolbox can take the original PDF or files selected from disk. To use a 
 
 Close JustRite and back up `%LOCALAPPDATA%\JustRite\Studio`. It holds draft metadata, imported documents, page previews and settings. The `JUSTRITE_DATA` environment variable overrides this location. Uninstalling keeps your data. Use trusted files, avoid opening one draft in multiple windows at once and protect local copies. Local storage is unencrypted.
 
-The old `Workspace` folder stays in place. **Recent files** can import older workspace PDFs and basic board scenes as new drafts. Excalidraw import is best effort. It can lose groups, rotations, styling, attachments, connector bindings and collaboration metadata. Keep originals and export a reference image before migrating complex boards. The self-hosted web edition remains available for collaboration.
+The old `Workspace` folder stays in place. **Earlier projects** can import older workspace PDFs and basic board scenes as new drafts. Excalidraw import is best effort. It can lose groups, rotations, styling, attachments, connector bindings and collaboration metadata. Keep originals and export a reference image before migrating complex boards. The self-hosted web edition remains available for collaboration.
 
 ## PDF tools
 
@@ -74,7 +97,7 @@ The build compiles `justrite-desktop` with vendored OpenSSL and the `desktop` fe
 
 ## Verify a build
 
-Run the following in PowerShell from the installed or extracted folder. The self-test works in an isolated temporary workspace, draws all library symbols, saves pencil pressure, annotates a sample presentation and verifies a PDF export with qpdf and Poppler.
+Run the following in PowerShell from the installed or extracted folder. The self-test works in an isolated temporary workspace, draws all library symbols, saves pencil pressure and custom colors, moves a sample draft to Trash and restores it, annotates a sample presentation and verifies a PDF export with qpdf and Poppler.
 
 ```powershell
 $run = Start-Process .\JustRite.exe -ArgumentList '--self-test' -Wait -PassThru

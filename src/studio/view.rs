@@ -1,7 +1,11 @@
+mod home;
+mod ink;
 use super::*;
 use drawing::{PALETTE, display};
 use egui::{Align2, CursorIcon, Event, FontId, PointerButton, Sense, Stroke, StrokeKind, Ui};
 use egui_phosphor::regular as ic;
+pub(super) use home::Home;
+pub(super) use ink::Ink;
 use shapes::{GROUPS, LIBRARY};
 
 #[derive(Copy, Clone)]
@@ -32,6 +36,42 @@ fn style(d: bool) -> Style {
         grid: c(0xd1d9e9, 0x2a374f),
         solid: c(0x2c61ec, 0x3b6df2),
     }
+}
+pub(super) fn set_styles(ctx: &Context) {
+    ctx.all_styles_mut(|base| {
+        let v = &mut base.visuals;
+        let s = style(v.dark_mode);
+        v.window_fill = s.sheet;
+        v.window_stroke = Stroke::new(1_f32, s.edge);
+        v.window_corner_radius = egui::CornerRadius::same(16);
+        v.extreme_bg_color = s.canvas;
+        v.faint_bg_color = s.canvas;
+        v.widgets.noninteractive.fg_stroke.color = s.fg;
+        v.widgets.noninteractive.bg_stroke.color = s.edge;
+        for widget in [
+            &mut v.widgets.inactive,
+            &mut v.widgets.hovered,
+            &mut v.widgets.active,
+            &mut v.widgets.open,
+        ] {
+            widget.corner_radius = egui::CornerRadius::same(8);
+            widget.bg_stroke = Stroke::new(1_f32, s.edge);
+            widget.weak_bg_fill = s.over;
+            widget.bg_fill = s.over;
+            widget.fg_stroke.color = s.fg;
+        }
+        v.widgets.inactive.weak_bg_fill = s.canvas;
+        v.widgets.hovered.bg_stroke.color = s.accent;
+        v.widgets.active.bg_stroke.color = s.accent;
+        v.selection.bg_fill = if v.dark_mode {
+            rgb(0x294f98)
+        } else {
+            rgb(0xc4d6ff)
+        };
+        v.selection.stroke.color = s.accent;
+        base.spacing.button_padding = vec2(8., 5.);
+        base.spacing.interact_size.y = 25.;
+    });
 }
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w, h))
@@ -137,6 +177,14 @@ impl Studio {
             .frame(egui::Frame::NONE.fill(s.canvas))
             .show(ctx, |ui| {
                 let all = ui.max_rect();
+                if !self.panel.is_empty() {
+                    ui.disable();
+                }
+                if self.home.visible {
+                    self.home_screen(ui, s);
+                    self.toast(ui, s, all);
+                    return;
+                }
                 let side = if self.sidebar && !self.full {
                     if all.width() > 1050. { 268. } else { 218. }
                 } else {
@@ -152,8 +200,13 @@ impl Studio {
                     pos2(c.center().x, c.top() + 45.),
                     vec2(n as f32 * step + 14., 52.),
                 );
-                let paint =
-                    Rect::from_center_size(pos2(c.center().x, c.bottom() - 43.), vec2(342., 46.));
+                let paint = Rect::from_center_size(
+                    pos2(
+                        c.center().x,
+                        c.bottom() - if c.width() < 788. { 99. } else { 43. },
+                    ),
+                    vec2(378., 46.),
+                );
                 let zoom = rect(c.left() + 17., c.bottom() - 65., 149., 45.);
                 let nav = rect(c.right() - 188., c.bottom() - 65., 171., 45.);
                 let bars = if self.full {
@@ -205,33 +258,35 @@ impl Studio {
                             self.choose(name)
                         }
                     }
-                    if c.width() > 725. {
-                        self.styles(ui, s, paint);
-                    }
+                    self.styles(ui, s, paint);
                     self.controls(ui, s, zoom, nav);
                 } else if button(ui, s, bars[0], ic::ARROWS_IN, "Exit focus", false) {
                     self.full = false;
                     self.fit = true;
                 }
-                if let Some((msg, when)) = &self.status {
-                    if when.elapsed() < Duration::from_secs(5) {
-                        let m = clip_name(msg, 100);
-                        let r = Rect::from_center_size(
-                            pos2(c.center().x, c.bottom() - 104.),
-                            vec2(
-                                (m.chars().count() as f32 * 7.7 + 34.).min(c.width() - 24.),
-                                36.,
-                            ),
-                        );
-                        ui.painter().rect_filled(r, 10, s.fg);
-                        label(ui, r.center(), Align2::CENTER_CENTER, &m, 13., s.sheet);
-                        ctx.request_repaint_after(Duration::from_millis(500));
-                    } else {
-                        self.status = None;
-                    }
-                }
+                self.toast(ui, s, c);
             });
         self.window(ctx);
+    }
+    fn toast(&mut self, ui: &mut Ui, s: Style, c: Rect) {
+        let ctx = ui.ctx();
+        if let Some((msg, when)) = &self.status {
+            if when.elapsed() < Duration::from_secs(5) {
+                let m = clip_name(msg, 100);
+                let r = Rect::from_center_size(
+                    pos2(c.center().x, c.bottom() - 104.),
+                    vec2(
+                        (m.chars().count() as f32 * 7.7 + 34.).min(c.width() - 24.),
+                        36.,
+                    ),
+                );
+                ui.painter().rect_filled(r, 10, s.fg);
+                label(ui, r.center(), Align2::CENTER_CENTER, &m, 13., s.sheet);
+                ctx.request_repaint_after(Duration::from_millis(500));
+            } else {
+                self.status = None;
+            }
+        }
     }
     fn header(&mut self, ui: &mut Ui, s: Style, w: f32) {
         let small = w < 1010.;
@@ -247,8 +302,8 @@ impl Studio {
             19.,
             s.fg,
         );
-        if tap(ui, rect(10., 9., 128., 46.), "Recent files").clicked() {
-            self.show("Recent files")
+        if tap(ui, rect(10., 9., 128., 46.), "Home   Ctrl+W").clicked() {
+            self.go_home()
         }
         ui.painter()
             .vline(148., 18.0..=45., Stroke::new(1.0_f32, s.edge));
@@ -374,11 +429,11 @@ impl Studio {
                 ui,
                 s,
                 rect(w - 207., 14., 36., 36.),
-                ic::CLOCK_COUNTER_CLOCKWISE,
-                "Recent files",
+                ic::HOUSE,
+                "Home   Ctrl+W",
                 false,
             ) {
-                self.show("Recent files")
+                self.go_home()
             }
         }
         if icon(
@@ -611,25 +666,28 @@ impl Studio {
         card(ui, r, s);
         let chosen = self.selection.map(|k| &self.items()[k]);
         let c = chosen.map(|i| i.color).unwrap_or(self.color);
+        let exact = chosen.map(|i| i.exact_color).unwrap_or(self.ink.exact);
         let factor = self.zoom.clamp(0.42, 1.4);
         let w = chosen.map(|i| i.width * factor).unwrap_or(self.width);
         let filled = chosen.map(|i| i.fill != 0).unwrap_or(self.filled);
-        let (mut new_color, mut new_width, mut new_fill) = (c, w, filled);
+        let (mut new_width, mut new_fill) = (w, filled);
         for (idx, color) in PALETTE.into_iter().enumerate() {
             let p = r.left_center() + vec2(23. + idx as f32 * 29., 0.);
             let value = rgb(display(color, self.dark && self.file.board()));
             ui.painter().circle_filled(p, 9., value);
-            if c == color {
+            if c == color && !exact {
                 ui.painter()
                     .circle_stroke(p, 12., Stroke::new(1.7_f32, value));
             }
             if tap(ui, Rect::from_center_size(p, Vec2::splat(28.)), "Ink color").clicked() {
-                self.color = color;
-                new_color = color;
+                self.apply_ink(color, false);
             }
         }
+        if ink::spectrum_button(ui, r.left_center() + vec2(202., 0.), exact.then_some(c), s) {
+            self.pick_color(c);
+        }
         for (idx, width) in [1.5, 2.4, 4.8].into_iter().enumerate() {
-            let p = r.left_center() + vec2(209. + idx as f32 * 32., 0.);
+            let p = r.left_center() + vec2(244. + idx as f32 * 32., 0.);
             if (width - w).abs() < 0.2 {
                 ui.painter()
                     .rect_filled(Rect::from_center_size(p, Vec2::splat(29.)), 7, s.over);
@@ -660,16 +718,15 @@ impl Studio {
             self.filled = !filled;
             new_fill = !filled;
         }
-        if (new_color, new_width, new_fill) != (c, w, filled)
+        if (new_width, new_fill) != (w, filled)
             && let Some(k) = self.selection
         {
             self.checkpoint();
-            let (color, width, fill) = (new_color, new_width, new_fill);
+
             let item = &mut self.items_mut()[k];
-            item.color = color;
-            item.width = width / factor;
-            if fill != filled || color != c {
-                item.fill = if fill { drawing::tint(color) } else { 0 };
+            item.width = new_width / factor;
+            if new_fill != filled {
+                item.fill = if new_fill { item.tint() } else { 0 };
             }
             self.change();
         }
@@ -1028,6 +1085,23 @@ impl Studio {
                 painter.circle(p, 5., s.sheet, Stroke::new(2.0_f32, s.accent));
             }
         }
+        if self.panel.is_empty()
+            && self.place.is_none()
+            && matches!(self.tool.as_str(), "Pencil" | "Highlight")
+            && !ui.input(|i| i.key_down(Key::Space))
+            && !matches!(self.drag, Drag::Pan)
+            && let Some(p) = ui
+                .input(|i| i.pointer.hover_pos())
+                .filter(|p| allowed(*p) && clip.contains(*p))
+        {
+            ctx.set_cursor_icon(CursorIcon::None);
+            let color = if self.tool == "Highlight" && self.color == INK && !self.ink.exact {
+                0xffd52d
+            } else {
+                display(self.color, doc_dark && !self.ink.exact)
+            };
+            ink::pen(ui.painter(), p, rgb(color), self.tool == "Highlight");
+        }
         if let (Some(idx), Some(p)) = (self.place, cursor) {
             if let Some(tex) = self.palette.get(&idx) {
                 picture(ui, tex, Rect::from_center_size(p, vec2(100., 66.)));
@@ -1040,20 +1114,20 @@ impl Studio {
             return;
         }
         let panel = self.panel.clone();
-        let mut visible = true;
         let mut done = false;
         let size = if panel == "PDF tools" { 740. } else { 396. };
         egui::Window::new(&panel)
             .id(egui::Id::new(("dialog", &panel)))
             .default_width(size)
-            .open(&mut visible)
+            .title_bar(false)
+            .frame(egui::Frame::window(&ctx.style()).inner_margin(18))
             .resizable(false)
             .collapsible(false)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
                 done = self.panel_contents(ui, &panel, size);
             });
-        if done || !visible {
+        if done {
             self.panel.clear();
         }
     }
@@ -1062,6 +1136,19 @@ impl Studio {
         let mut done = false;
         ui.set_min_width(size.min(ctx.screen_rect().width() - 80.));
         ui.spacing_mut().item_spacing = vec2(9., 9.);
+        let s = style(self.dark);
+        let (top, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
+        ui.painter().text(
+            top.left_center(),
+            Align2::LEFT_CENTER,
+            panel,
+            FontId::new(19., egui::FontFamily::Name("strong".into())),
+            s.fg,
+        );
+        let close = Rect::from_center_size(top.right_center() - vec2(15., 0.), Vec2::splat(30.));
+        if icon(ui, s, close, ic::X, "Close   Esc", false) {
+            return true;
+        }
         ui.add_space(5.);
         match panel {
             "Settings" => {
@@ -1084,6 +1171,8 @@ impl Studio {
                 for (k, v) in [
                     ("Ctrl + O", "Open PDF, PowerPoint or board"),
                     ("Ctrl + N", "New board"),
+                    ("Ctrl + W", "Return to Home"),
+                    ("Ctrl + K", "Find a project"),
                     ("Ctrl + S", "Save draft"),
                     ("Ctrl + Shift + S", "Export a copy"),
                     ("P / M / E", "Pencil, marker and eraser"),
@@ -1106,44 +1195,25 @@ impl Studio {
                     env!("CARGO_PKG_VERSION")
                 ));
             }
-            "Recent files" => {
-                ui.horizontal(|u| {
-                    if u.button("New board").clicked() {
-                        self.load(None)
-                    }
-                    if u.button("Open file…").clicked() {
-                        self.open()
-                    }
-                    if u.button("Templates").clicked() {
-                        self.show("Templates");
-                    }
-                });
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height(340.)
-                    .show(ui, |ui| {
-                        for (name, p) in files::recent(&self.root) {
-                            if ui.button(clip_name(&name, 50)).clicked() {
-                                self.load(Some(p));
+            "Move to Trash" | "Delete permanently" => {
+                done = self.trash_confirmation(ui);
+            }
+            "Earlier projects" => {
+                ui.label("Open a copy in your project library. Older files stay in their original workspace.");
+                egui::ScrollArea::vertical().max_height(300.).show(ui, |u| {
+                    for (name, path) in files::earlier_projects(&self.root) {
+                        if u.button(clip_name(&name, 52)).clicked() {
+                            self.load(Some(path));
+                            if !self.home.visible {
+                                self.file.project.title = name;
+                                self.change();
                             }
                         }
-                    });
-            }
-            "Templates" => {
-                for (name, title) in [
-                    ("architecture", "Service architecture"),
-                    ("brainstorm", "Product brainstorm"),
-                    ("wireframe", "App wireframes"),
-                    ("kanban", "Kanban board"),
-                    ("retro", "Retrospective"),
-                ] {
-                    if ui
-                        .add_sized(vec2(384., 36.), egui::Button::new(title))
-                        .clicked()
-                    {
-                        self.template(name, title);
                     }
-                }
+                });
+            }
+            "Custom color" => {
+                done = self.color_panel(ui);
             }
             "Object" => {
                 if ui.button("Edit label").clicked() {
