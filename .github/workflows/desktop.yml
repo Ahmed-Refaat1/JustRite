@@ -51,6 +51,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qpdf poppler-utils libwayland-dev libxkbcommon-dev libx11-dev xvfb xauth libgl1-mesa-dri
+          # Extract only. The window check must work without these installed globally.
+          mkdir -p "$RUNNER_TEMP/xkb"
+          cd "$RUNNER_TEMP/xkb"
+          apt-get download libxkbcommon-x11-0 libxcb-xkb1
+          for package in *.deb; do dpkg-deb --extract "$package" .; done
+          echo "JUSTRITE_X11_ROOT=$RUNNER_TEMP/xkb" >> "$GITHUB_ENV"
       - name: Install Mac test tools and both Rust targets
         if: runner.os == 'macOS'
         run: |

@@ -11,7 +11,7 @@ JustRite runs on Windows, Linux and macOS. The editor, PDF processing logic, upd
 | [ureq](https://github.com/algesten/ureq), rustls, rustls-native-certs, semver and OpenSSL | HTTPS update checks, version comparison and download integrity checks |
 | [Inter](https://rsms.me/inter/) and [Caveat](https://github.com/impallari/Caveat), SIL OFL | Workspace and handwriting fonts |
 
-The Linux and Mac builds include the [Hayro](https://github.com/LaurenzV/hayro) Rust PDF rasterizer and its embedded resources for use without external tools. They support additional local command-line utilities when installed. The [Windows package](windows.md) uses NSIS for per-user setup. It includes standalone qpdf, Poppler and Tesseract tools. Bundled third-party notices and the Poppler source archive are in the installed licenses directory.
+The Linux and Mac builds include the [Hayro](https://github.com/LaurenzV/hayro) Rust PDF rasterizer and its embedded resources for use without external tools. They support additional local command-line utilities when installed. The Linux archive includes libxkbcommon-x11 and libxcb-xkb with their license notices. The [Windows package](windows.md) uses NSIS for per-user setup. It includes standalone qpdf, Poppler and Tesseract tools. Bundled third-party notices and the Poppler source archive are in the installed licenses directory.
 
 The desktop app invokes these programs locally when needed. Install optional converters separately. Only allow trusted users to write to the installation directory.
 

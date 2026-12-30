@@ -4,7 +4,7 @@ JustRite is a local desktop editor. Download a package from [GitHub Releases](ht
 
 ## Linux
 
-Extract `JustRite-Linux-x86_64.tar.gz` to a directory you can write to. Launch **JustRite** inside the extracted folder. The executable can be moved independently. The x86-64 release requires glibc 2.35 or newer and a desktop session with OpenGL and either Wayland or X11. Ubuntu 22.04 and Debian 12 or newer meet the C library requirement. File dialogs use the desktop portal.
+Extract `JustRite-Linux-x86_64.tar.gz` to a directory you can write to. Launch **JustRite** inside the extracted folder. Keep the included lib directory next to the executable when moving the app. It contains the X11 keyboard libraries needed on minimal desktops. The x86-64 release requires glibc 2.35 or newer and a desktop session with OpenGL and either Wayland or X11. Ubuntu 22.04 and Debian 12 or newer meet the C library requirement. File dialogs use the desktop portal.
 
 ```sh
 tar -xzf JustRite-Linux-x86_64.tar.gz
@@ -40,7 +40,7 @@ Choose **Home → Updates**. The app checks the matching package for the current
 
 Use stable Rust, a C toolchain, Perl, Make and the optional qpdf and Poppler command-line utilities for full document tests.
 
-- On Linux run `make linux`. The native architecture and system C library affect compatibility.
+- On Linux the release build bundles libxkbcommon-x11-0 and libxcb-xkb1 from Debian or Ubuntu. Install those packages or point JUSTRITE_X11_ROOT at a directory with both packages extracted. Then run `make linux`. The native architecture and system C library affect compatibility.
 - On a Mac install Xcode Command Line Tools, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin`, then run `make macos-universal`.
 
 Both targets extract and test the archive before saving it under `target/portable`. The Mac target checks both architectures, system library references and the app signature. Set JUSTRITE_TEST_WINDOW=1 with a display available to also open a PowerPoint fixture through the native app and check that the first slide renders.

@@ -92,6 +92,35 @@ fn macos(src: &Path, root: &Path, archive: &Path) -> Result<()> {
     Ok(())
 }
 
+// X11 keyboard support is dlopened by winit, so ldd on the executable
+// alone cannot detect a missing library. Resolve both from the archive.
+fn x11_libraries(dir: &Path) -> Result<()> {
+    let staging = env::var_os("JUSTRITE_X11_ROOT").map(PathBuf::from);
+    let root = staging.as_deref().unwrap_or(Path::new("/"));
+    let lib = root.join(format!("usr/lib/{}-linux-gnu", env::consts::ARCH));
+    if staging.is_none() && !lib.join("libxkbcommon-x11.so.0").is_file() {
+        eprintln!(
+            "System X11 dependencies required. Install libxkbcommon-x11-0 before packaging to include keyboard support."
+        );
+        return Ok(());
+    }
+    fs::create_dir_all(dir.join("lib"))?;
+    for (package, file) in [
+        ("libxkbcommon-x11-0", "libxkbcommon-x11.so.0"),
+        ("libxcb-xkb1", "libxcb-xkb.so.1"),
+    ] {
+        fs::copy(lib.join(file), dir.join("lib").join(file))
+            .with_context(|| format!("Copy {file} from {package}"))?;
+        let notice = format!("usr/share/doc/{package}/copyright");
+        fs::copy(
+            root.join(&notice),
+            dir.join(format!("{package}-LICENSE.txt")),
+        )
+        .with_context(|| format!("Copy {notice}"))?;
+    }
+    Ok(())
+}
+
 fn linux(src: &Path, root: &Path, archive: &Path) -> Result<()> {
     ensure!(
         cfg!(target_os = "linux"),
@@ -99,6 +128,7 @@ fn linux(src: &Path, root: &Path, archive: &Path) -> Result<()> {
     );
     let dir = root.join(APP);
     resources(&dir)?;
+    x11_libraries(&dir)?;
     fs::copy("desktop/justrite.png", dir.join("JustRite.png"))?;
     let bin = dir.join(APP);
     fs::copy(src.join("release/justrite"), &bin)?;

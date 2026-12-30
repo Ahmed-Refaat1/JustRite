@@ -19,7 +19,8 @@ windows:
 	cargo build --locked --release --target x86_64-pc-windows-gnu
 	cargo run --release --locked -p justrite-packager
 
-linux: build
+linux:
+	cargo rustc --locked --release --bin justrite -- -C 'link-arg=-Wl,--disable-new-dtags,-z,origin,-rpath,$$ORIGIN/lib'
 	cargo run --release --locked -p justrite-packager -- linux
 
 macos-universal: export MACOSX_DEPLOYMENT_TARGET = 11.0
